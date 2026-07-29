@@ -1,0 +1,108 @@
+import os
+from flask import Flask, render_template, request, jsonify, send_file
+from dotenv import load_dotenv
+
+# Try to import from api.models for Vercel vs local compatibility
+try:
+    from api.models import db, Calculation, Roommate, Expense
+    from api.calc import calculate_splits
+    from api.export import generate_pdf, generate_excel, generate_tableau_csv
+except ImportError:
+    from models import db, Calculation, Roommate, Expense
+    from calc import calculate_splits
+    from export import generate_pdf, generate_excel, generate_tableau_csv
+
+load_dotenv()
+
+# Determine paths dynamically so it works in both Vercel (/var/task/api) and local dev
+template_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'templates'))
+static_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'static'))
+
+app = Flask(__name__, template_folder=template_dir, static_folder=static_dir, static_url_path='/static')
+
+# Config DB
+app.config['SQLALCHEMY_DATABASE_URI'] = os.environ.get('DATABASE_URL', 'sqlite:///local.db')
+app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
+
+db.init_app(app)
+
+with app.app_context():
+    db.create_all()
+
+@app.route('/')
+def index():
+    return render_template('index.html')
+
+@app.route('/history')
+def history():
+    return render_template('history.html')
+
+@app.route('/api/calculate', methods=['POST'])
+def api_calculate():
+    data = request.json
+    roommates_data = data.get('roommates', [])
+    expenses_data = data.get('expenses', [])
+    split_mode = data.get('split_mode', 'equal')
+    
+    try:
+        results = calculate_splits(roommates_data, expenses_data, split_mode)
+        
+        # Save to DB
+        calc = Calculation(
+            total_rent=results['total_actual'],
+            split_mode=split_mode
+        )
+        db.session.add(calc)
+        db.session.flush() # To get calc.id
+        
+        for e in expenses_data:
+            expense = Expense(
+                calculation_id=calc.id,
+                label=e['label'],
+                amount=float(e['amount']),
+                split_equally=e.get('split_equally', False)
+            )
+            db.session.add(expense)
+            
+        for name, r_data in results['roommates'].items():
+            rm = Roommate(
+                calculation_id=calc.id,
+                name=name,
+                split_percentage=r_data['percentage'] if split_mode == 'custom' else None,
+                total_owed=r_data['total']
+            )
+            db.session.add(rm)
+            
+        db.session.commit()
+        results['calculation_id'] = calc.id
+        
+        return jsonify({'status': 'success', 'data': results})
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({'status': 'error', 'message': str(e)}), 400
+
+@app.route('/api/history', methods=['GET'])
+def api_get_history():
+    calcs = Calculation.query.order_by(Calculation.created_at.desc()).all()
+    return jsonify({'status': 'success', 'data': [c.to_dict() for c in calcs]})
+
+@app.route('/export/pdf/<int:calc_id>')
+def export_pdf(calc_id):
+    calc = Calculation.query.get_or_404(calc_id)
+    pdf_bytes = generate_pdf(calc, calc.roommates)
+    return send_file(pdf_bytes, download_name=f'rent_split_{calc_id}.pdf', as_attachment=True, mimetype='application/pdf')
+
+@app.route('/export/excel/<int:calc_id>')
+def export_excel(calc_id):
+    calc = Calculation.query.get_or_404(calc_id)
+    excel_bytes = generate_excel(calc, calc.roommates, calc.expenses)
+    return send_file(excel_bytes, download_name=f'rent_split_{calc_id}.xlsx', as_attachment=True, mimetype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+
+@app.route('/export/tableau')
+def export_tableau():
+    calcs = Calculation.query.all()
+    csv_bytes = generate_tableau_csv(calcs)
+    return send_file(csv_bytes, download_name='tableau_export.csv', as_attachment=True, mimetype='text/csv')
+
+if __name__ == '__main__':
+    app.run(debug=True, port=5001)
