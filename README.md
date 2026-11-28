@@ -90,3 +90,6 @@ The household expense form now supports occupancy × room weight: the full bill 
 
 ## Dashboard (phase 4)
 Open /dashboard (also /households). The dashboard uses a local responsive CSS system, household selection, all-time totals, personal net balances, category breakdowns, searchable transactions and month/category filters. Filters affect expenses and category charts only; settlement and personal balances are all-time. Viewing a member does not authenticate as that member. Based on workflow patterns in SplitPro and Spliit, with original code. Quick calculator and history remain separate legacy views. Browser smoke test: install playwright, run playwright install chromium, then python scripts/browser_smoke.py.
+
+## Expense management and activity (phase 5 increment)
+Edit or delete expenses from the ledger, with balances recalculated from source transactions. Activity stores before/after snapshots (latest 100 displayed); this is session-scoped history, not a tamper-proof audit log. Edit form preserves occupancy/meter inputs, and other split modes load as exact allocations; change them explicitly if desired. Monthly spending shows up to 12 most recent recorded months, excluding months with no transactions. Recurring expenses, budgets, CSV imports and account authentication remain outstanding.

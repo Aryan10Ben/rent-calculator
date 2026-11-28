@@ -30,3 +30,5 @@ Phase 2 ledger increment CI passed: run 46181202580. Phase 3 settlement incremen
 Phase 3 checkpoint: settlement CI passed (46181342182). Next increment: occupancy × room-weight allocation, flat-tariff meter billing, stored calculation inputs and tests. Preference-based fair division remains separate future work. Continue with browser tests, authentication/migrations and dashboard improvements before production release.
 
 Phase 3 rent and meter increment passed CI (46181660561). Phase 4: household dashboard with personal balances, filterable expenses, local responsive styling and category visualization; see UI_REFERENCE_REVIEW.md. Run browser smoke tests before marking verified. Remaining: legacy calculator/history visual unification, collaborative authentication, migrations, advanced analytics and production hardening.
+
+Phase 4 Chromium CI passed (46182077292). Phase 5 increment: implement expense editing/deletion, snapshot activity, monthly trends and isolation tests. Remaining: recurring expenses, budgets, import, authentication and migrations. Do not claim deployment until preview verified.

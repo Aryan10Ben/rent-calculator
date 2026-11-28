@@ -3,10 +3,10 @@ from datetime import date
 from flask import Blueprint, jsonify, request, render_template
 try:
     from api.calc import allocate, clean_name, money, number
-    from api.models import db, Household, HouseholdMember, LedgerEntry, Repayment, LedgerDetail
+    from api.models import db, Household, HouseholdMember, LedgerEntry, Repayment, LedgerDetail, ExpenseActivity
 except ImportError:
     from calc import allocate, clean_name, money, number
-    from models import db, Household, HouseholdMember, LedgerEntry, Repayment, LedgerDetail
+    from models import db, Household, HouseholdMember, LedgerEntry, Repayment, LedgerDetail, ExpenseActivity
 
 try:
     from api.settlement import net_balances, suggest_transfers
@@ -65,17 +65,21 @@ def prepare_entry(data, member_ids):
 def split_entry(data, member_ids):
     return prepare_entry(data, member_ids)[:4]
 
+def snapshot(e):
+    return {"id":e.id,"label":e.label,"category":e.category,"date":e.expense_date.isoformat(),
+            "payer_id":e.payer_id,"amount_minor":e.amount_minor,"split_mode":e.split_mode,
+            "shares":dict(e.shares),"details":e.detail.inputs if e.detail else {}}
+
 def serialize(group):
-    expenses=[{"id":e.id,"label":e.label,"category":e.category,"date":e.expense_date.isoformat(),
-               "payer_id":e.payer_id,"amount_minor":e.amount_minor,"split_mode":e.split_mode,"shares":e.shares,"details":e.detail.inputs if e.detail else {}}
-              for e in group.entries]
+    expenses=[snapshot(e) for e in group.entries]
     repayments=[{"id":p.id,"sender_id":p.sender_id,"receiver_id":p.receiver_id,
                  "amount_minor":p.amount_minor,"date":p.payment_date.isoformat()} for p in group.repayments]
     balances=net_balances([m.id for m in group.members],expenses,repayments)
     return {"id":group.id,"name":group.name,
             "members":[{"id":m.id,"name":m.name} for m in group.members],
             "expenses":expenses,"repayments":repayments,"balances":balances,
-            "suggested_transfers":suggest_transfers(balances)}
+            "suggested_transfers":suggest_transfers(balances),
+            "activity":[{"id":a.id,"action":a.action,"at":a.created_at.isoformat()+"Z","before":a.before,"after":a.after} for a in group.activity[-100:]]}
 
 def create_ledger(owner_token):
     bp = Blueprint("ledger", __name__)
@@ -135,8 +139,48 @@ def create_ledger(owner_token):
         if details:
             entry.detail=LedgerDetail(inputs=details)
         group.entries.append(entry)
+        db.session.flush()
+        group.activity.append(ExpenseActivity(action='created',after=snapshot(entry)))
         db.session.commit()
         return jsonify(serialize(group)), 201
+    @bp.route("/api/households/<int:group_id>/expenses/<int:entry_id>",methods=["PATCH","DELETE"])
+    def change_expense(group_id,entry_id):
+        group=owned(group_id)
+        entry=LedgerEntry.query.filter_by(id=entry_id,household_id=group.id).first_or_404()
+        before=snapshot(entry)
+        if request.method=="DELETE":
+            group.entries.remove(entry)
+            group.activity.append(ExpenseActivity(action="deleted",before=before))
+        else:
+            data=request.get_json(silent=True)
+            if not isinstance(data,dict):
+                raise ValueError("Expected expense data")
+            # Metadata-only changes retain original financial terms and audit inputs.
+            if set(data)<= {"label","category","date"}:
+                if "label" in data: entry.label=clean_name(data["label"],"Expense label")
+                if "category" in data:
+                    category=clean_name(data["category"],"Category")
+                    if before["details"].get("meter") and category!="Electricity":
+                        raise ValueError("Meter billing requires the Electricity category")
+                    entry.category=category
+                if "date" in data:
+                    if not isinstance(data["date"],str): raise ValueError("Invalid date")
+                    entry.expense_date=date.fromisoformat(data["date"])
+            else:
+                total,payer,mode,shares,details=prepare_entry(data,{m.id for m in group.members})
+                entry.label=clean_name(data.get("label"),"Expense label")
+                entry.category=clean_name(data.get("category"),"Category")
+                if not isinstance(data.get("date"),str): raise ValueError("Invalid date")
+                entry.expense_date=date.fromisoformat(data["date"])
+                entry.amount_minor,entry.payer_id,entry.split_mode,entry.shares=total,payer,mode,shares
+                if details:
+                    if entry.detail: entry.detail.inputs=details
+                    else: entry.detail=LedgerDetail(inputs=details)
+                else: entry.detail=None
+            group.activity.append(ExpenseActivity(action="updated",before=before,after=snapshot(entry)))
+        db.session.commit()
+        return jsonify(serialize(group))
+
     @bp.post("/api/households/<int:group_id>/repayments")
     def record_repayment(group_id):
         group=owned(group_id)

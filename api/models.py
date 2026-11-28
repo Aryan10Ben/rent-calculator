@@ -87,6 +87,7 @@ class Household(db.Model):
     name: Mapped[str] = mapped_column(String(100))
     members: Mapped[List["HouseholdMember"]] = relationship(cascade="all, delete-orphan", order_by="HouseholdMember.id")
     repayments: Mapped[List["Repayment"]] = relationship(cascade="all, delete-orphan", order_by="Repayment.id")
+    activity: Mapped[List["ExpenseActivity"]] = relationship(cascade="all, delete-orphan", order_by="ExpenseActivity.id")
     entries: Mapped[List["LedgerEntry"]] = relationship(cascade="all, delete-orphan", order_by="LedgerEntry.id")
 
 class HouseholdMember(db.Model):
@@ -129,3 +130,13 @@ class LedgerDetail(db.Model):
     __tablename__ = "ledger_details"
     entry_id: Mapped[int] = mapped_column(ForeignKey("ledger_entries.id"), primary_key=True)
     inputs: Mapped[dict] = mapped_column(JSON)
+
+
+class ExpenseActivity(db.Model):
+    __tablename__ = "expense_activity"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    household_id: Mapped[int] = mapped_column(ForeignKey("households.id"), index=True)
+    action: Mapped[str] = mapped_column(String(20))
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+    before: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    after: Mapped[dict | None] = mapped_column(JSON, nullable=True)
