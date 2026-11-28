@@ -58,7 +58,7 @@ document.addEventListener('DOMContentLoaded', () => {
         div.className = 'flex items-center space-x-3 roommate-row animate-fade-in';
         div.innerHTML = `
             <div class="flex-grow">
-                <input type="text" placeholder="Roommate Name" value="${escapeHTML(name)}" class="input-field roommate-name" required>
+                <input type="text" aria-label="Roommate name" placeholder="Roommate Name" value="${escapeHTML(name)}" class="input-field roommate-name" required>
             </div>
             <div class="w-24 custom-pct-input ${splitMode === 'equal' ? 'hidden' : ''}">
                 <div class="relative">
@@ -94,13 +94,13 @@ document.addEventListener('DOMContentLoaded', () => {
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                     <label class="block text-xs font-medium text-gray-500 mb-1">Expense Label</label>
-                    <input type="text" placeholder="e.g. Rent, WiFi" value="${escapeHTML(label)}" class="input-field expense-label" required>
+                    <input type="text" aria-label="Expense label" placeholder="e.g. Rent, WiFi" value="${escapeHTML(label)}" class="input-field expense-label" required>
                 </div>
                 <div>
                     <label class="block text-xs font-medium text-gray-500 mb-1">Amount (₹)</label>
                     <div class="relative">
                         <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-gray-500">₹</div>
-                        <input type="number" placeholder="0.00" step="0.01" min="0" class="input-field pl-8 expense-amount" required>
+                        <input type="number" aria-label="Expense amount" placeholder="0.00" step="0.01" min="0" class="input-field pl-8 expense-amount" required>
                     </div>
                 </div>
             </div>
@@ -184,7 +184,7 @@ document.addEventListener('DOMContentLoaded', () => {
         function updateElecTotal() {
             const u = parseFloat(unitsInput.value) || 0;
             const r = parseFloat(rateInput.value) || 0;
-            const t = u * r;
+            const t = u >= 0 && r >= 0 ? u * r : -1;
             totalDisplay.textContent = '₹' + t.toFixed(2);
             totalVal.value = t.toFixed(2);
         }
@@ -235,6 +235,7 @@ document.addEventListener('DOMContentLoaded', () => {
         for (let row of expRows) {
             const label = row.querySelector('.expense-label').value.trim() || 'Unnamed Expense';
             const amount = row.querySelector('.expense-amount').value;
+            if (row.querySelector('.elec-units') && (row.querySelector('.elec-units').value==='' || row.querySelector('.elec-rate').value==='' || Number(row.querySelector('.elec-units').value)<0 || Number(row.querySelector('.elec-rate').value)<0)) return showError('Enter valid electricity units and rate.');
             if (amount !== '' && (!Number.isFinite(Number(amount)) || Number(amount) < 0)) return showError('Enter valid nonnegative expenses.');
             const equallyInput = row.querySelector('.expense-equally');
             const split_equally = equallyInput ? equallyInput.checked : false;
@@ -281,7 +282,7 @@ document.addEventListener('DOMContentLoaded', () => {
         
         grandTotal.textContent = '₹' + data.total_actual.toFixed(2);
         
-        if (Math.abs(data.discrepancy) > 0.01) {
+        if (Math.abs(data.discrepancy) <= 0.01) {
             discrepancyNote.classList.remove('hidden');
         } else {
             discrepancyNote.classList.add('hidden');

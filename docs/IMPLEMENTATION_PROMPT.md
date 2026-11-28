@@ -36,3 +36,5 @@ Phase 4 Chromium CI passed (46182077292). Phase 5 increment: implement expense e
 Phase 5 browser regression fixed and CI passed (46182568678). Finance increment: budgets, manual recurring templates, duplicate-safe generation, CSV preview/confirm and summary export. Continue security and deployment gates separately.
 
 Phase 6 increment: username/password accounts, owner/editor invitations, revoke, CSRF, basic throttling, explicit additive schema bootstrap and health checks. No live deployment, password recovery or production PostgreSQL verification claimed.
+
+Finance CI passed (46183005410); accounts/security CI passed (46183149501). Phase 7 increment unifies local styling across legacy pages, adds architecture/API/release documentation and broader browser/PostgreSQL CI coverage. Production preview remains conditional on verified configuration and approval. Optional receipt OCR and preference optimization not implemented.
