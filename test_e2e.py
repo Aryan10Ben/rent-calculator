@@ -1,60 +1,35 @@
-import json
 import os
-import sys
+import unittest
+from unittest.mock import patch
 
-sys.path.append(os.path.abspath(os.path.dirname(__file__)))
-from api.index import app, db
+# Configure isolated database before app initialization.
+with patch.dict(os.environ, {"DATABASE_URL":"sqlite:///:memory:", "SECRET_KEY":"test-only-key"}):
+    from api.index import app, db
 
-def run_tests():
-    app.config['TESTING'] = True
-    app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///:memory:'
-    
-    with app.test_client() as client:
+class ApiTests(unittest.TestCase):
+    def setUp(self):
+        app.config.update(TESTING=True, SESSION_COOKIE_SECURE=False)
         with app.app_context():
+            db.drop_all()
             db.create_all()
-            
-            # Test homepage
-            res = client.get('/')
-            assert res.status_code == 200
-            print("Homepage OK")
-            
-            # Test Calculate
-            payload = {
-                'roommates': [
-                    {'name': 'Alice', 'percentage': 50},
-                    {'name': 'Bob', 'percentage': 50}
-                ],
-                'expenses': [
-                    {'label': 'Rent', 'amount': 1000, 'split_equally': True}
-                ],
-                'split_mode': 'equal'
-            }
-            res = client.post('/api/calculate', json=payload)
-            assert res.status_code == 200
-            data = res.json
-            assert data['status'] == 'success'
-            calc_id = data['data']['calculation_id']
-            print("Calculate OK, id:", calc_id)
-            
-            # Test PDF export
-            res = client.get(f'/export/pdf/{calc_id}')
-            assert res.status_code == 200
-            assert res.content_type == 'application/pdf'
-            print("PDF Export OK")
-            
-            # Test Excel export
-            res = client.get(f'/export/excel/{calc_id}')
-            assert res.status_code == 200
-            print("Excel Export OK")
-            
-            # Test History
-            res = client.get('/api/history')
-            assert res.status_code == 200
-            data = res.json
-            assert len(data['data']) == 1
-            print("History OK")
-            
-            print("All core flows tested successfully!")
-
-if __name__ == '__main__':
-    run_tests()
+        self.client = app.test_client()
+        self.other = app.test_client()
+        self.payload={"roommates":[{"name":"Alice","percentage":1},{"name":"Bob","percentage":2}],"expenses":[{"label":"Rent","amount":"100.00"}],"split_mode":"weighted"}
+    def test_flow_and_isolation(self):
+        self.assertEqual(self.client.get("/").status_code,200)
+        response=self.client.post("/api/calculate",json=self.payload)
+        self.assertEqual(response.status_code,200)
+        cid=response.json["data"]["calculation_id"]
+        self.assertEqual(len(self.client.get("/api/history").json["data"]),1)
+        self.assertEqual(self.other.get("/api/history").json["data"],[])
+        for kind in ("pdf","excel"):
+            self.assertEqual(self.client.get(f"/export/{kind}/{cid}").status_code,200)
+            self.assertEqual(self.other.get(f"/export/{kind}/{cid}").status_code,404)
+        self.assertNotIn(b"Alice",self.other.get("/export/tableau").data)
+    def test_invalid(self):
+        self.assertEqual(self.client.post("/api/calculate",json=[]).status_code,400)
+        self.payload["expenses"][0]["amount"]="-2"
+        self.assertEqual(self.client.post("/api/calculate",json=self.payload).status_code,400)
+    def test_formula_injection(self):
+        from api.export import safe_cell
+        self.assertEqual(safe_cell("=1+1"),"'=1+1")
