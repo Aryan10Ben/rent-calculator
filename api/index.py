@@ -1,6 +1,7 @@
 import os
 import secrets
 from flask import Flask, render_template, request, jsonify, send_file, session
+from sqlalchemy import text
 from dotenv import load_dotenv
 
 # Try to import from api.models for Vercel vs local compatibility
@@ -34,10 +35,18 @@ app.config.update(SECRET_KEY=secret or secrets.token_hex(32),
                   MAX_CONTENT_LENGTH=256 * 1024)
 db.init_app(app)
 
-with app.app_context():
-    db.create_all()
+# Local development only. Production schema is provisioned explicitly.
+if not os.environ.get("VERCEL") and os.environ.get("AUTO_CREATE_SCHEMA","1")=="1":
+    with app.app_context():
+        db.create_all()
+try:
+    from api.auth import create_auth,current_account,csrf_token
+except ImportError:
+    from auth import create_auth,current_account,csrf_token
 
 def owner_token():
+    account=current_account()
+    if account:return account.owner_token
     if "owner_token" not in session:
         session["owner_token"] = secrets.token_hex(32)
     return session["owner_token"]
@@ -47,11 +56,33 @@ try:
 except ImportError:
     from ledger import create_ledger
 app.register_blueprint(create_ledger(owner_token))
+app.register_blueprint(create_auth(owner_token))
+
+@app.before_request
+def guard_writes():
+    if request.method not in ("POST","PATCH","DELETE","PUT"):return
+    origin=request.headers.get("Origin")
+    if request.headers.get("Sec-Fetch-Site")=="cross-site" or (origin and origin.rstrip("/")!=request.host_url.rstrip("/")):
+        return jsonify(error="Cross-origin write rejected"),403
+    if request.method!="DELETE" and not request.is_json:return jsonify(error="JSON required"),415
+    if current_account() or request.path.startswith("/api/account/"):
+        supplied=request.headers.get("X-CSRF-Token","")
+        if not secrets.compare_digest(supplied,csrf_token()):return jsonify(error="Invalid CSRF token"),403
+
+@app.get("/api/health")
+def health():
+    try:db.session.execute(text("SELECT 1"));return jsonify(status="ok")
+    except Exception:db.session.rollback();return jsonify(status="unavailable"),503
 
 @app.after_request
 def private_cache(response):
-    if request.path.startswith(("/api/", "/export/", "/households")):
+    if request.path.startswith(("/api/", "/export/", "/households","/dashboard","/account")):
         response.headers["Cache-Control"] = "no-store"
+    response.headers["X-Content-Type-Options"]="nosniff"
+    response.headers["Referrer-Policy"]="same-origin"
+    response.headers["X-Frame-Options"]="DENY"
+    if request.path.startswith(("/dashboard","/households","/account","/api/session","/api/account/")) or request.path=="/":
+        response.set_cookie("rc_csrf",csrf_token(),secure=app.config["SESSION_COOKIE_SECURE"],samesite="Lax",httponly=False)
     return response
 
 def owned_calculations():

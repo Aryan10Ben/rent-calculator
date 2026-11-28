@@ -7,13 +7,15 @@ MAX_AMOUNT = Decimal("1000000000")
 def number(value, label, maximum=MAX_AMOUNT):
     if isinstance(value, bool):
         raise ValueError(f"{label} must be a number")
+    raw=str(value)
+    if len(raw)>64: raise ValueError(f"{label} is too long")
     try:
-        result = Decimal(str(value))
+        result = Decimal(raw)
     except (InvalidOperation, ValueError, TypeError):
         raise ValueError(f"{label} must be a number") from None
     if not result.is_finite() or not 0 <= result <= maximum:
         raise ValueError(f"{label} is outside the allowed range")
-    if result.as_tuple().exponent < -6:
+    if not -6 <= result.as_tuple().exponent <= 9:
         raise ValueError(f"{label} has too many decimal places")
     return result
 

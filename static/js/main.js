@@ -256,7 +256,7 @@ document.addEventListener('DOMContentLoaded', () => {
         try {
             const response = await fetch('/api/calculate', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': decodeURIComponent(document.cookie.split("; ").find(c=>c.startsWith("rc_csrf="))?.split("=")[1]||"") },
                 body: JSON.stringify({ roommates, expenses, split_mode: splitMode })
             });
             

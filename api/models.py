@@ -174,3 +174,33 @@ class ImportBatch(db.Model):
     id: Mapped[int] = mapped_column(primary_key=True)
     household_id: Mapped[int] = mapped_column(ForeignKey("households.id"), index=True)
     digest: Mapped[str] = mapped_column(String(64))
+
+
+class Account(db.Model):
+    __tablename__="accounts"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    username: Mapped[str] = mapped_column(String(64),unique=True)
+    password_hash: Mapped[str] = mapped_column(String(255))
+    owner_token: Mapped[str] = mapped_column(String(64),unique=True)
+    session_version: Mapped[int] = mapped_column(default=0)
+
+class HouseholdAccess(db.Model):
+    __tablename__="household_access"
+    __table_args__=(UniqueConstraint("household_id","account_id"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    household_id: Mapped[int] = mapped_column(ForeignKey("households.id"),index=True)
+    account_id: Mapped[int] = mapped_column(ForeignKey("accounts.id"),index=True)
+
+class HouseholdInvite(db.Model):
+    __tablename__="household_invites"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    household_id: Mapped[int] = mapped_column(ForeignKey("households.id"),index=True)
+    digest: Mapped[str] = mapped_column(String(64),unique=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime)
+    used: Mapped[bool] = mapped_column(Boolean,default=False)
+
+class AuthAttempt(db.Model):
+    __tablename__="auth_attempts"
+    key: Mapped[str] = mapped_column(String(64),primary_key=True)
+    count: Mapped[int] = mapped_column(default=0)
+    window_start: Mapped[datetime] = mapped_column(DateTime)

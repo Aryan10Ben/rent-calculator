@@ -4,7 +4,7 @@ const create = $("create"), expense = $("expense"), repayment = $("repayment");
 let group = null, editing = null;
 const fmt = cents => new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR"}).format(cents/100);
 async function api(path, body, method = "POST") {
-    const res = await fetch(path, body === undefined && method === "POST" ? {} : {method,headers:{"Content-Type":"application/json"},body:body === undefined ? undefined : JSON.stringify(body)});
+    const res = await fetch(path, body === undefined && method === "POST" ? {} : {method,headers:{"Content-Type":"application/json","X-CSRF-Token":decodeURIComponent(document.cookie.split("; ").find(c=>c.startsWith("rc_csrf="))?.split("=")[1]||"")},body:body === undefined ? undefined : JSON.stringify(body)});
     const result = await res.json().catch(()=>({}));
     if(!res.ok) throw new Error(result.error || "Request failed ("+res.status+")");
     return result;

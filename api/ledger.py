@@ -81,10 +81,15 @@ def serialize(group):
             "suggested_transfers":suggest_transfers(balances),
             "activity":[{"id":a.id,"action":a.action,"at":a.created_at.isoformat()+"Z","before":a.before,"after":a.after} for a in group.activity[-100:]]}
 
+try:
+    from api.auth import accessible
+except ImportError:
+    from auth import accessible
+
 def create_ledger(owner_token):
     bp = Blueprint("ledger", __name__)
     def owned(group_id):
-        return Household.query.filter_by(id=group_id, owner_token=owner_token()).first_or_404()
+        return accessible(owner_token()).filter(Household.id==group_id).first_or_404()
 
     @bp.errorhandler(ValueError)
     def invalid(error):
@@ -101,7 +106,7 @@ def create_ledger(owner_token):
     def groups():
         token = owner_token()
         if request.method == "GET":
-            return jsonify([{"id":g.id,"name":g.name} for g in Household.query.filter_by(owner_token=token).order_by(Household.id).limit(100)])
+            return jsonify([{"id":g.id,"name":g.name} for g in accessible(token).order_by(Household.id).limit(100)])
         data = request.get_json(silent=True)
         if not isinstance(data, dict):
             raise ValueError("Expected household data")

@@ -34,3 +34,5 @@ Phase 3 rent and meter increment passed CI (46181660561). Phase 4: household das
 Phase 4 Chromium CI passed (46182077292). Phase 5 increment: implement expense editing/deletion, snapshot activity, monthly trends and isolation tests. Remaining: recurring expenses, budgets, import, authentication and migrations. Do not claim deployment until preview verified.
 
 Phase 5 browser regression fixed and CI passed (46182568678). Finance increment: budgets, manual recurring templates, duplicate-safe generation, CSV preview/confirm and summary export. Continue security and deployment gates separately.
+
+Phase 6 increment: username/password accounts, owner/editor invitations, revoke, CSRF, basic throttling, explicit additive schema bootstrap and health checks. No live deployment, password recovery or production PostgreSQL verification claimed.
