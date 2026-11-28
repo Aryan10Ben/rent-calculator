@@ -84,3 +84,6 @@ Visit /households to create private browser-session households and record dated,
 
 ## Settlement engine (phase 3 increment)
 Household balances are paid expenses minus allocated shares plus sent repayments minus received repayments. Greedy largest-creditor/debtor matching creates deterministic suggested transfers (not a proof of minimum transfer count). Record actual repayments separately; no money is moved by the app. Copy suggested transfers into a chat. New ledger and repayment amounts are stored as integer paise. Room preference optimization, meter readings, monthly filtering, multi-user accounts and production migrations remain pending.
+
+## Occupancy and meter billing
+The household expense form now supports occupancy × room weight: the full bill is allocated proportionally to days occupied times relative room weight (zero days gives zero share). Billing periods are 1–31 days. Meter billing computes consumption from two readings, uses a single INR/kWh tariff and adds fixed charges; the server rounds energy charges half-up to paise and ignores any client-entered total. Both may be combined and original inputs are persisted in a separate ledger_details table. This is a flat-tariff calculator, not an official utility tariff or vacancy discount. No slab billing, meter rollover, or room preference optimization yet.

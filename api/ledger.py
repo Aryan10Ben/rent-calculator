@@ -3,20 +3,31 @@ from datetime import date
 from flask import Blueprint, jsonify, request, render_template
 try:
     from api.calc import allocate, clean_name, money, number
-    from api.models import db, Household, HouseholdMember, LedgerEntry, Repayment
+    from api.models import db, Household, HouseholdMember, LedgerEntry, Repayment, LedgerDetail
 except ImportError:
     from calc import allocate, clean_name, money, number
-    from models import db, Household, HouseholdMember, LedgerEntry, Repayment
+    from models import db, Household, HouseholdMember, LedgerEntry, Repayment, LedgerDetail
 
 try:
     from api.settlement import net_balances, suggest_transfers
 except ImportError:
     from settlement import net_balances, suggest_transfers
 
-def split_entry(data, member_ids):
+try:
+    from api.rent_tools import occupancy_shares, electricity_charge
+except ImportError:
+    from rent_tools import occupancy_shares, electricity_charge
+
+def prepare_entry(data, member_ids):
     if not isinstance(data, dict):
         raise ValueError("Expected an expense object")
-    total = money(data.get("amount"))
+    details = {}
+    if "meter" in data:
+        if data.get("category") != "Electricity":
+            raise ValueError("Meter billing requires the Electricity category")
+        total, details["meter"] = electricity_charge(data["meter"])
+    else:
+        total = money(data.get("amount"))
     if total <= 0:
         raise ValueError("Expense amount must be positive")
     payer = data.get("payer_id")
@@ -33,6 +44,8 @@ def split_entry(data, member_ids):
     values = data.get("values", {})
     if mode == "equal":
         shares = allocate(total, [1] * len(participants))
+    elif mode == "occupancy":
+        shares, details["occupancy"] = occupancy_shares(total, participants, data.get("occupancy"))
     else:
         if not isinstance(values, dict) or set(values) != {str(p) for p in participants}:
             raise ValueError("Provide one share for every selected participant")
@@ -47,11 +60,14 @@ def split_entry(data, member_ids):
             shares = allocate(total, weights)
         else:
             raise ValueError("Unknown split mode")
-    return total, payer, mode, {str(p): s for p, s in zip(participants, shares)}
+    return total, payer, mode, {str(p): s for p, s in zip(participants, shares)}, details
+
+def split_entry(data, member_ids):
+    return prepare_entry(data, member_ids)[:4]
 
 def serialize(group):
     expenses=[{"id":e.id,"label":e.label,"category":e.category,"date":e.expense_date.isoformat(),
-               "payer_id":e.payer_id,"amount_minor":e.amount_minor,"split_mode":e.split_mode,"shares":e.shares}
+               "payer_id":e.payer_id,"amount_minor":e.amount_minor,"split_mode":e.split_mode,"shares":e.shares,"details":e.detail.inputs if e.detail else {}}
               for e in group.entries]
     repayments=[{"id":p.id,"sender_id":p.sender_id,"receiver_id":p.receiver_id,
                  "amount_minor":p.amount_minor,"date":p.payment_date.isoformat()} for p in group.repayments]
@@ -108,13 +124,16 @@ def create_ledger(owner_token):
         if len(group.entries) >= 2000:
             raise ValueError("Expense limit reached")
         data = request.get_json(silent=True)
-        total,payer,mode,shares = split_entry(data,{m.id for m in group.members})
+        total,payer,mode,shares,details = prepare_entry(data,{m.id for m in group.members})
         raw_date = data.get("date")
         if not isinstance(raw_date,str):
             raise ValueError("Provide a valid expense date")
         when = date.fromisoformat(raw_date)
-        group.entries.append(LedgerEntry(payer_id=payer,label=clean_name(data.get("label"),"Expense label"),
-            category=clean_name(data.get("category"),"Category"),expense_date=when,amount_minor=total,split_mode=mode,shares=shares))
+        entry=LedgerEntry(payer_id=payer,label=clean_name(data.get("label"),"Expense label"),
+            category=clean_name(data.get("category"),"Category"),expense_date=when,amount_minor=total,split_mode=mode,shares=shares)
+        if details:
+            entry.detail=LedgerDetail(inputs=details)
+        group.entries.append(entry)
         db.session.commit()
         return jsonify(serialize(group)), 201
     @bp.post("/api/households/<int:group_id>/repayments")

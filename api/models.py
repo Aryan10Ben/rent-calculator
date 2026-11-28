@@ -110,6 +110,7 @@ class LedgerEntry(db.Model):
     split_mode: Mapped[str] = mapped_column(String(20))
     # Immutable allocation snapshot keyed by stable member IDs.
     shares: Mapped[dict] = mapped_column(JSON)
+    detail: Mapped["LedgerDetail | None"] = relationship(cascade="all, delete-orphan", uselist=False)
 
 
 class Repayment(db.Model):
@@ -121,3 +122,10 @@ class Repayment(db.Model):
     receiver_id: Mapped[int] = mapped_column(ForeignKey("household_members.id"))
     payment_date: Mapped[datetime] = mapped_column(Date)
     amount_minor: Mapped[int] = mapped_column(BigInteger)
+
+
+class LedgerDetail(db.Model):
+    """Optional immutable billing inputs; separate table preserves existing schema."""
+    __tablename__ = "ledger_details"
+    entry_id: Mapped[int] = mapped_column(ForeignKey("ledger_entries.id"), primary_key=True)
+    inputs: Mapped[dict] = mapped_column(JSON)

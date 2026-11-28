@@ -28,20 +28,45 @@ function render(){
         const label=el("label"), check=el("input");check.type="checkbox";check.checked=true;check.value=m.id;
         label.append(check,document.createTextNode(m.name));
         const value=el("input");value.type="number";value.min="0";value.step="any";value.value="1";value.setAttribute("aria-label","Share for "+m.name);
-        row.append(label,value);$("participants").append(row);
+        const days=el("input");days.type="number";days.min="0";days.max="31";days.step="1";days.value="30";days.className="occupied-days";days.setAttribute("aria-label","Occupied days for "+m.name);days.title="Occupied days";
+        value.className="share-value";row.append(label,value,days);$("participants").append(row);
         check.addEventListener("change",syncMode);
     }
     repayment.elements.sender.replaceChildren();repayment.elements.receiver.replaceChildren();
     for(const m of group.members){repayment.elements.sender.append(option(m.id,m.name));repayment.elements.receiver.append(option(m.id,m.name));}
     repayment.elements.receiver.selectedIndex=1;repayment.elements.date.value=localDate();
-    expense.elements.date.value=localDate();syncMode();renderEntries();
+    expense.elements.date.value=localDate();syncMode();syncMeter();renderEntries();
 }
-function syncMode(){const mode=expense.elements.mode.value;for(const row of $("participants").children){const c=row.querySelector('input[type=checkbox]'),v=row.querySelector('input[type=number]');v.hidden=mode==="equal";v.disabled=!c.checked||mode==="equal";}}
+function syncMode(){
+    const mode=expense.elements.mode.value, occupancy=mode==="occupancy";
+    $("occupancy-fields").hidden=!occupancy;
+    expense.elements.period_days.disabled=!occupancy;
+    expense.elements.period_days.required=occupancy;
+    for(const row of $("participants").children){
+        const c=row.querySelector('input[type=checkbox]'),v=row.querySelector('.share-value'),d=row.querySelector('.occupied-days');
+        v.hidden=mode==="equal";v.disabled=!c.checked||mode==="equal";v.required=!v.disabled;
+        v.title=occupancy?"Relative room weight":"Share value";
+        d.hidden=!occupancy;d.disabled=!occupancy||!c.checked;d.required=!d.disabled;d.max=expense.elements.period_days.value;
+    }
+}
+function syncMeter(){
+    const enabled=expense.elements.use_meter.checked;
+    $("meter-fields").hidden=!enabled;$("meter-help").hidden=!enabled;
+    expense.elements.amount.disabled=enabled;expense.elements.amount.required=!enabled;
+    for(const input of $("meter-fields").querySelectorAll("input")){input.disabled=!enabled;input.required=enabled;}
+    if(enabled)expense.elements.category.value="Electricity";
+}
+function billingDetails(e,names){
+    const d=e.details||{}, parts=[];
+    if(d.meter)parts.push(d.meter.previous+" → "+d.meter.current+" kWh; "+d.meter.units+" units × ₹"+d.meter.tariff+"; fixed "+fmt(d.meter.fixed_minor));
+    if(d.occupancy)parts.push(d.occupancy.period_days+"-day period; "+Object.entries(d.occupancy.members).map(([id,v])=>names.get(id)+": "+v.days+" days × "+v.weight).join("; "));
+    return parts.join(" | ")||"—";
+}
 function renderEntries(){
     const names=new Map(group.members.map(m=>[String(m.id),m.name]));$("entries").replaceChildren();
     $("total").textContent="Total expenses: "+fmt(group.expenses.reduce((s,e)=>s+e.amount_minor,0));
     for(const e of [...group.expenses].sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id)){
-        const tr=el("tr");for(const v of [e.date,e.label,e.category,names.get(String(e.payer_id)),fmt(e.amount_minor),Object.entries(e.shares).map(([id,amount])=>names.get(id)+": "+fmt(amount)).join("; ")])tr.append(el("td",v));$("entries").append(tr);
+        const tr=el("tr");for(const v of [e.date,e.label,e.category,names.get(String(e.payer_id)),fmt(e.amount_minor),Object.entries(e.shares).map(([id,amount])=>names.get(id)+": "+fmt(amount)).join("; "),billingDetails(e,names)])tr.append(el("td",v));$("entries").append(tr);
     }
     renderSettlement();
 }
@@ -59,8 +84,22 @@ async function submit(form,fn){const button=form.querySelector("button");button.
 create.addEventListener("submit",e=>{e.preventDefault();submit(create,async()=>{const g=await api("/api/households",{name:create.elements.name.value,members:create.elements.members.value.split("\n").map(s=>s.trim()).filter(Boolean)});create.reset();await list(g.id);});});
 $("groups").addEventListener("change",async()=>{const id=$("groups").value;group=null;$("workspace").hidden=true;if(id)try{await load(id);}catch(e){message(e.message);}});
 expense.elements.mode.addEventListener("change",syncMode);
-expense.addEventListener("submit",e=>{e.preventDefault();submit(expense,async()=>{if(!group)return;const id=group.id,participants=[],values={};for(const row of $("participants").children){const c=row.querySelector('input[type=checkbox]');if(c.checked){participants.push(Number(c.value));values[c.value]=row.querySelector('input[type=number]').value;}}
-const data=await api("/api/households/"+id+"/expenses",{label:expense.elements.label.value,category:expense.elements.category.value,amount:expense.elements.amount.value,date:expense.elements.date.value,payer_id:Number(expense.elements.payer.value),split_mode:expense.elements.mode.value,participants,values});if(String(id)===$("groups").value){group=data;renderEntries();expense.elements.label.value="";expense.elements.amount.value="";}});});
+expense.elements.period_days.addEventListener("input",syncMode);
+expense.elements.use_meter.addEventListener("change",syncMeter);
+expense.addEventListener("submit",e=>{e.preventDefault();submit(expense,async()=>{
+    if(!group)return;
+    const id=group.id,participants=[],values={},occupancyMembers={};
+    for(const row of $("participants").children){
+        const c=row.querySelector('input[type=checkbox]');
+        if(c.checked){participants.push(Number(c.value));values[c.value]=row.querySelector('.share-value').value;occupancyMembers[c.value]={days:Number(row.querySelector('.occupied-days').value),weight:values[c.value]};}
+    }
+    const fields=expense.elements;
+    const payload={label:fields.label.value,category:fields.category.value,amount:fields.amount.value,date:fields.date.value,payer_id:Number(fields.payer.value),split_mode:fields.mode.value,participants,values};
+    if(payload.split_mode==="occupancy")payload.occupancy={period_days:Number(fields.period_days.value),members:occupancyMembers};
+    if(fields.use_meter.checked)payload.meter={previous:fields.previous.value,current:fields.current.value,tariff:fields.tariff.value,fixed:fields.fixed.value};
+    const data=await api("/api/households/"+id+"/expenses",payload);
+    if(String(id)===$("groups").value){group=data;renderEntries();fields.label.value="";fields.amount.value="";}
+});});
 repayment.addEventListener("submit",e=>{e.preventDefault();submit(repayment,async()=>{if(!group)return;const id=group.id;const data=await api("/api/households/"+id+"/repayments",{sender_id:Number(repayment.elements.sender.value),receiver_id:Number(repayment.elements.receiver.value),amount:repayment.elements.amount.value,date:repayment.elements.date.value});if(String(id)===$("groups").value){group=data;renderEntries();repayment.elements.amount.value="";}});});
 $("copy-settlement").addEventListener("click",async()=>{try{await navigator.clipboard.writeText([...$("transfers").children].map(li=>li.textContent).join("\n"));message("Settlement summary copied.");}catch(e){message("Copy unavailable; select and copy the suggested transfers.");}});
 list().catch(e=>message(e.message));
