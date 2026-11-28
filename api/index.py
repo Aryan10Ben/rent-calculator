@@ -27,6 +27,8 @@ app.config['SQLALCHEMY_DATABASE_URI'] = os.environ.get('DATABASE_URL', 'sqlite:/
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 
 secret = os.environ.get("SECRET_KEY")
+if os.environ.get("VERCEL") and not os.environ.get("DATABASE_URL"):
+    raise RuntimeError("DATABASE_URL is required on Vercel")
 if os.environ.get("VERCEL") and not secret:
     raise RuntimeError("SECRET_KEY is required on Vercel")
 app.config.update(SECRET_KEY=secret or secrets.token_hex(32),
@@ -62,7 +64,12 @@ app.register_blueprint(create_auth(owner_token))
 def guard_writes():
     if request.method not in ("POST","PATCH","DELETE","PUT"):return
     origin=request.headers.get("Origin")
-    if request.headers.get("Sec-Fetch-Site")=="cross-site" or (origin and origin.rstrip("/")!=request.host_url.rstrip("/")):
+    allowed={request.host_url.rstrip("/")}
+    for env in ("PUBLIC_ORIGIN","VERCEL_URL"):
+        value=os.environ.get(env)
+        if value:
+            allowed.add((value if "://" in value else "https://"+value).rstrip("/"))
+    if request.headers.get("Sec-Fetch-Site")=="cross-site" or (origin and origin.rstrip("/") not in allowed):
         return jsonify(error="Cross-origin write rejected"),403
     if request.method!="DELETE" and not request.is_json:return jsonify(error="JSON required"),415
     if current_account() or request.path.startswith("/api/account/"):
@@ -81,6 +88,7 @@ def private_cache(response):
     response.headers["X-Content-Type-Options"]="nosniff"
     response.headers["Referrer-Policy"]="same-origin"
     response.headers["X-Frame-Options"]="DENY"
+    response.headers["Content-Security-Policy"]="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
     if request.path.startswith(("/dashboard","/households","/account","/api/session","/api/account/")) or request.path=="/":
         response.set_cookie("rc_csrf",csrf_token(),secure=app.config["SESSION_COOKIE_SECURE"],samesite="Lax",httponly=False)
     return response

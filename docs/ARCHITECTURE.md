@@ -37,12 +37,12 @@ Largest-remainder allocation ensures sum(shares) = total, including awkward frac
 Authenticated writes require session cookies and X-CSRF-Token; shared editor rights allow household-level edits, not personal identity impersonation. Invitation codes are stored as hashes and expire after 24 hours.
 
 ## Deployment checklist
-1. Back up the target database and review existing schemas.
+1. Back up the target database and review existing schemas. The Alembic baseline is additive and deliberately has no destructive downgrade.
 2. Set DATABASE_URL and a strong persistent SECRET_KEY in deployment configuration, never commit them.
 3. Run python scripts/migrate.py against a staging database, then validate health and data ownership.
 4. Use a Vercel preview environment with separate PostgreSQL database and verify real HTTPS origin handling.
 5. Run Python tests, Chromium smoke and PostgreSQL smoke before release. Do not point a preview at production data.
-6. Review remaining limitations: no automatic scheduler, no email recovery, no granular editor roles, no full backup/import format, bounded but unpaginated household payload, additive schema bootstrap only, no OCR or bank integration. Production traffic and concurrency require further security and operational review.
+6. Review remaining limitations: no automatic scheduler, no email recovery, no granular editor roles, no full backup/import format, bounded but unpaginated household payload, versioned additive Alembic baseline (legacy constraints and types require manual review), no OCR or bank integration. Production traffic and concurrency require further security and operational review.
 
 ## Interview discussion
 Explain why fixed-point storage matters, how largest remainders conserve money, why transactions are the source of truth, why invitation tokens are hashed, how duplicate generation is prevented with unique keys, and the trade-off between client-side filtering of bounded data and server pagination. Describe implemented behavior rather than claiming optimization or deployment that has not been verified.

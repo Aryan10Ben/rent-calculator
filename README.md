@@ -102,3 +102,6 @@ Visit /account to register, log in or join a household with a single-use 24-hour
 
 ## Interface and validation
 Dashboard, account, calculator and history share the green/neutral local CSS design. Calculator/history no longer require Tailwind CDN, external fonts or icon libraries. CI includes SQLite unit/integration tests, Chromium dashboard/account/finance/calculator workflows, and a disposable PostgreSQL integration job. See [architecture, API and release checklist](docs/ARCHITECTURE.md). A production deployment must use a reviewed schema and separate staging database.
+
+## Versioned schema migration
+The bootstrap command now runs Alembic against a frozen baseline revision, 20261129_0001. Existing tables are preserved and checked for missing expected columns; backup and review constraints/types before adopting a legacy database. New changes should use additional revision files, not edit this baseline. Vercel requires DATABASE_URL and SECRET_KEY; configure a separate preview database and optional PUBLIC_ORIGIN. No live deployment is claimed.

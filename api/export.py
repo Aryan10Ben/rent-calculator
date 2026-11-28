@@ -4,7 +4,7 @@ from fpdf import FPDF
 from openpyxl import Workbook
 
 def safe_cell(value):
-    if isinstance(value, str) and value.lstrip().startswith(("=", "+", "-", "@", "\t", "\r", "\n")):
+    if isinstance(value, str) and (value.startswith(("\t", "\r", "\n")) or value.lstrip().startswith(("=", "+", "-", "@"))):
         return "'" + value
     return value
 

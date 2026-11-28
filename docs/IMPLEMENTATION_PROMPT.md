@@ -38,3 +38,5 @@ Phase 5 browser regression fixed and CI passed (46182568678). Finance increment:
 Phase 6 increment: username/password accounts, owner/editor invitations, revoke, CSRF, basic throttling, explicit additive schema bootstrap and health checks. No live deployment, password recovery or production PostgreSQL verification claimed.
 
 Finance CI passed (46183005410); accounts/security CI passed (46183149501). Phase 7 increment unifies local styling across legacy pages, adds architecture/API/release documentation and broader browser/PostgreSQL CI coverage. Production preview remains conditional on verified configuration and approval. Optional receipt OCR and preference optimization not implemented.
+
+Phase 7 expanded browser and PostgreSQL jobs passed (46183432677). Release hardening adds a frozen Alembic baseline, CSP, optional explicit deployment origin, and required database URL on Vercel. The Vercel account contains no matching RentCalc project; staging deployment remains blocked on project/database provisioning and review.
