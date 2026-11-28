@@ -203,4 +203,9 @@ def create_ledger(owner_token):
         group.repayments.append(Repayment(sender_id=sender,receiver_id=receiver,amount_minor=amount,payment_date=when))
         db.session.commit()
         return jsonify(serialize(group)),201
+    try:
+        from api.finance import register_finance
+    except ImportError:
+        from finance import register_finance
+    register_finance(bp,owned,snapshot,serialize)
     return bp

@@ -140,3 +140,37 @@ class ExpenseActivity(db.Model):
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
     before: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     after: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+
+
+class MonthlyBudget(db.Model):
+    __tablename__ = "monthly_budgets"
+    __table_args__ = (UniqueConstraint("household_id","month"), CheckConstraint("amount_minor > 0"))
+    id: Mapped[int] = mapped_column(primary_key=True)
+    household_id: Mapped[int] = mapped_column(ForeignKey("households.id"), index=True)
+    month: Mapped[str] = mapped_column(String(7))
+    amount_minor: Mapped[int] = mapped_column(BigInteger)
+
+class RecurringBill(db.Model):
+    __tablename__ = "recurring_bills"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    household_id: Mapped[int] = mapped_column(ForeignKey("households.id"), index=True)
+    label: Mapped[str] = mapped_column(String(100))
+    category: Mapped[str] = mapped_column(String(100))
+    payer_id: Mapped[int] = mapped_column(ForeignKey("household_members.id"))
+    amount_minor: Mapped[int] = mapped_column(BigInteger)
+    day: Mapped[int] = mapped_column()
+    active: Mapped[bool] = mapped_column(Boolean,default=True)
+
+class BillOccurrence(db.Model):
+    __tablename__ = "bill_occurrences"
+    __table_args__ = (UniqueConstraint("bill_id","month"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    bill_id: Mapped[int] = mapped_column(ForeignKey("recurring_bills.id"))
+    month: Mapped[str] = mapped_column(String(7))
+
+class ImportBatch(db.Model):
+    __tablename__ = "import_batches"
+    __table_args__ = (UniqueConstraint("household_id","digest"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    household_id: Mapped[int] = mapped_column(ForeignKey("households.id"), index=True)
+    digest: Mapped[str] = mapped_column(String(64))

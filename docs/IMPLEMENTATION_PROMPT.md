@@ -32,3 +32,5 @@ Phase 3 checkpoint: settlement CI passed (46181342182). Next increment: occupanc
 Phase 3 rent and meter increment passed CI (46181660561). Phase 4: household dashboard with personal balances, filterable expenses, local responsive styling and category visualization; see UI_REFERENCE_REVIEW.md. Run browser smoke tests before marking verified. Remaining: legacy calculator/history visual unification, collaborative authentication, migrations, advanced analytics and production hardening.
 
 Phase 4 Chromium CI passed (46182077292). Phase 5 increment: implement expense editing/deletion, snapshot activity, monthly trends and isolation tests. Remaining: recurring expenses, budgets, import, authentication and migrations. Do not claim deployment until preview verified.
+
+Phase 5 browser regression fixed and CI passed (46182568678). Finance increment: budgets, manual recurring templates, duplicate-safe generation, CSV preview/confirm and summary export. Continue security and deployment gates separately.

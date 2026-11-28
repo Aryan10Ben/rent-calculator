@@ -93,3 +93,6 @@ Open /dashboard (also /households). The dashboard uses a local responsive CSS sy
 
 ## Expense management and activity (phase 5 increment)
 Edit or delete expenses from the ledger, with balances recalculated from source transactions. Activity stores before/after snapshots (latest 100 displayed); this is session-scoped history, not a tamper-proof audit log. Edit form preserves occupancy/meter inputs, and other split modes load as exact allocations; change them explicitly if desired. Monthly spending shows up to 12 most recent recorded months, excluding months with no transactions. Recurring expenses, budgets, CSV imports and account authentication remain outstanding.
+
+## Budget and bill planning
+Dashboard supports monthly budget vs actual, equal-split recurring templates (manual generation for selected month, clamped to month end, duplicate occurrences prevented), pause/resume, CSV preview/confirm and summary export. Import format: date,label,category,payer,amount; payer must match a household member; imports split equally. CSV export is not a full-fidelity backup. Same normalized batch cannot be imported twice. No automatic scheduler or bank connection.
