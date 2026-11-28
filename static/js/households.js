@@ -16,11 +16,17 @@ function localDate(){const d=new Date();return [d.getFullYear(),String(d.getMont
 async function list(selected){
     const groups=await api("/api/households"); $("groups").replaceChildren(option("","Select a household"));
     for(const g of groups)$("groups").append(option(g.id,g.name));
-    if(selected){$("groups").value=selected;await load(selected);}
+    $("household-status").textContent=groups.length?groups.length+" household"+(groups.length===1?"":"s")+" available":"No households yet.";
+    $("empty-workspace").hidden=!!groups.length;
+    if(!groups.length)$("create-panel").open=true;
+    const initial=selected||groups[0]?.id;
+    if(initial){$("groups").value=initial;await load(initial);}
 }
 async function load(id){const data=await api("/api/households/"+id);if(String(id)!==$("groups").value)return;group=data;render();}
 function render(){
-    $("workspace").hidden=false;$("group-title").textContent=group.name;
+    $("empty-workspace").hidden=true;$("workspace").hidden=false;
+    $("viewer").replaceChildren(...group.members.map(m=>option(m.id,m.name)));
+    $("expense-search").value="";$("category-filter").value="";$("month-filter").value="";$("group-title").textContent=group.name;
     expense.elements.payer.replaceChildren();$("participants").replaceChildren();
     for(const m of group.members){
         expense.elements.payer.append(option(m.id,m.name));
@@ -62,13 +68,48 @@ function billingDetails(e,names){
     if(d.occupancy)parts.push(d.occupancy.period_days+"-day period; "+Object.entries(d.occupancy.members).map(([id,v])=>names.get(id)+": "+v.days+" days × "+v.weight).join("; "));
     return parts.join(" | ")||"—";
 }
-function renderEntries(){
-    const names=new Map(group.members.map(m=>[String(m.id),m.name]));$("entries").replaceChildren();
-    $("total").textContent="Total expenses: "+fmt(group.expenses.reduce((s,e)=>s+e.amount_minor,0));
-    for(const e of [...group.expenses].sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id)){
-        const tr=el("tr");for(const v of [e.date,e.label,e.category,names.get(String(e.payer_id)),fmt(e.amount_minor),Object.entries(e.shares).map(([id,amount])=>names.get(id)+": "+fmt(amount)).join("; "),billingDetails(e,names)])tr.append(el("td",v));$("entries").append(tr);
+function refreshCategories(){
+    const select=$("category-filter"),current=select.value;
+    select.replaceChildren(option("","All categories"),...[...new Set(group.expenses.map(e=>e.category))].sort().map(c=>option(c,c)));
+    select.value=[...select.options].some(o=>o.value===current)?current:"";
+}
+function renderOverview(filtered){
+    $("metric-total").textContent=fmt(group.expenses.reduce((s,e)=>s+e.amount_minor,0));
+    $("metric-count").textContent=group.expenses.length+" recorded expenses";
+    $("metric-outstanding").textContent=fmt(Object.values(group.balances).reduce((s,b)=>s+Math.max(0,b.net),0));
+    $("metric-repaid").textContent=fmt(group.repayments.reduce((s,p)=>s+p.amount_minor,0));
+    const viewer=group.balances[$("viewer").value];
+    $("viewer-owes").textContent=viewer?fmt(Math.max(0,-viewer.net)):"—";
+    $("viewer-receives").textContent=viewer?fmt(Math.max(0,viewer.net)):"—";
+    $("viewer-note").textContent=viewer?(viewer.net===0?"Settled up.":"Net balance across all recorded expenses and repayments."):"Select a roommate.";
+    const byCategory=new Map();
+    for(const e of filtered)byCategory.set(e.category,(byCategory.get(e.category)||0)+e.amount_minor);
+    const total=filtered.reduce((s,e)=>s+e.amount_minor,0),chart=$("category-bars");
+    chart.replaceChildren();
+    if(!total){chart.append(el("p","No expenses match this view."));return;}
+    for(const [category,amount] of [...byCategory].sort((a,b)=>b[1]-a[1])){
+        const row=el("div"),label=el("div"),track=el("div"),fill=el("div");
+        row.className="bar-row";label.className="bar-label";track.className="bar-track";fill.className="bar-fill";
+        label.append(el("span",category),el("strong",fmt(amount)));fill.style.width=(100*amount/total)+"%";track.setAttribute("aria-hidden","true");track.append(fill);row.append(label,track);chart.append(row);
     }
-    renderSettlement();
+}
+function renderEntries(){
+    if(!group)return;
+    refreshCategories();
+    const names=new Map(group.members.map(m=>[String(m.id),m.name]));
+    const search=$("expense-search").value.trim().toLowerCase(),category=$("category-filter").value,month=$("month-filter").value;
+    const filtered=group.expenses.filter(e=>(!category||e.category===category)&&(!month||e.date.slice(0,7)===month)&&(!search||[e.label,e.category,names.get(String(e.payer_id)),...Object.keys(e.shares).map(id=>names.get(id))].join(" ").toLowerCase().includes(search)));
+    $("entries").replaceChildren();
+    $("total").textContent=filtered.length+" of "+group.expenses.length+" expenses · "+fmt(filtered.reduce((s,e)=>s+e.amount_minor,0));
+    if(!filtered.length){const tr=el("tr"),td=el("td","No expenses match this view.");td.colSpan=7;tr.append(td);$("entries").append(tr);}
+    for(const e of [...filtered].sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id)){
+        const tr=el("tr");
+        for(const v of [e.date,e.label,e.category,names.get(String(e.payer_id)),fmt(e.amount_minor)])tr.append(el("td",v));
+        const split=el("td"),details=el("details");details.className="expense-detail";
+        details.append(el("summary",Object.keys(e.shares).length+" participants"),el("p",Object.entries(e.shares).map(([id,amount])=>names.get(id)+": "+fmt(amount)).join("; ")));split.append(details);tr.append(split,el("td",billingDetails(e,names)));
+        $("entries").append(tr);
+    }
+    renderOverview(filtered);renderSettlement();
 }
 function renderSettlement(){
     const names=new Map(group.members.map(m=>[String(m.id),m.name]));
@@ -81,8 +122,8 @@ function renderSettlement(){
     for(const p of group.repayments)$("repayments").append(el("li",p.date+": "+names.get(String(p.sender_id))+" paid "+names.get(String(p.receiver_id))+" "+fmt(p.amount_minor)));
 }
 async function submit(form,fn){const button=form.querySelector("button");button.disabled=true;message("");try{await fn();}catch(e){message(e.message);}finally{button.disabled=false;}}
-create.addEventListener("submit",e=>{e.preventDefault();submit(create,async()=>{const g=await api("/api/households",{name:create.elements.name.value,members:create.elements.members.value.split("\n").map(s=>s.trim()).filter(Boolean)});create.reset();await list(g.id);});});
-$("groups").addEventListener("change",async()=>{const id=$("groups").value;group=null;$("workspace").hidden=true;if(id)try{await load(id);}catch(e){message(e.message);}});
+create.addEventListener("submit",e=>{e.preventDefault();submit(create,async()=>{const g=await api("/api/households",{name:create.elements.name.value,members:create.elements.members.value.split("\n").map(s=>s.trim()).filter(Boolean)});create.reset();$("create-panel").open=false;await list(g.id);});});
+$("groups").addEventListener("change",async()=>{const id=$("groups").value;group=null;$("workspace").hidden=true;$("empty-workspace").hidden=!!id;if(id)try{await load(id);}catch(e){message(e.message);$("empty-workspace").hidden=false;}});
 expense.elements.mode.addEventListener("change",syncMode);
 expense.elements.period_days.addEventListener("input",syncMode);
 expense.elements.use_meter.addEventListener("change",syncMeter);
@@ -102,4 +143,8 @@ expense.addEventListener("submit",e=>{e.preventDefault();submit(expense,async()=
 });});
 repayment.addEventListener("submit",e=>{e.preventDefault();submit(repayment,async()=>{if(!group)return;const id=group.id;const data=await api("/api/households/"+id+"/repayments",{sender_id:Number(repayment.elements.sender.value),receiver_id:Number(repayment.elements.receiver.value),amount:repayment.elements.amount.value,date:repayment.elements.date.value});if(String(id)===$("groups").value){group=data;renderEntries();repayment.elements.amount.value="";}});});
 $("copy-settlement").addEventListener("click",async()=>{try{await navigator.clipboard.writeText([...$("transfers").children].map(li=>li.textContent).join("\n"));message("Settlement summary copied.");}catch(e){message("Copy unavailable; select and copy the suggested transfers.");}});
-list().catch(e=>message(e.message));
+for(const id of ["expense-search","category-filter","month-filter","viewer"]){$(id).addEventListener(id==="expense-search"?"input":"change",renderEntries);}
+$("clear-filters").addEventListener("click",()=>{$("expense-search").value="";$("category-filter").value="";$("month-filter").value="";renderEntries();});
+document.querySelectorAll('a[href="#new-household"]').forEach(a=>a.addEventListener("click",()=>{$("create-panel").open=true;}));
+document.querySelectorAll("[data-workspace-link]").forEach(a=>a.addEventListener("click",e=>{if(!group){e.preventDefault();$("groups").focus();message("Create or select a household first.");}}));
+list().catch(e=>{message(e.message);$("household-status").textContent="Unable to load households.";});

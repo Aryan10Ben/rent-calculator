@@ -17,3 +17,6 @@ jobs:
       - run: python -m unittest discover -v
       - run: node --check static/js/main.js
       - run: node --check static/js/households.js
+      - run: pip install playwright
+      - run: playwright install --with-deps chromium
+      - run: python scripts/browser_smoke.py

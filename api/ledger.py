@@ -87,6 +87,7 @@ def create_ledger(owner_token):
         db.session.rollback()
         return jsonify(error=str(error)), 400
 
+    @bp.get("/dashboard")
     @bp.get("/households")
     def page():
         owner_token()
