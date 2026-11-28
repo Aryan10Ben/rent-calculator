@@ -1,0 +1,23 @@
+# RentCalc 2.0 — Master engineering implementation prompt
+
+Act as a senior Python/Flask full-stack engineer. Maintain the existing Flask, SQLAlchemy, SQLite/PostgreSQL, HTML/JS and Vercel architecture unless an evidence-backed ADR justifies a change. Work on a feature branch; do not merge or deploy production without review.
+
+## Research and design
+Review Spliit (https://github.com/spliit-app/spliit, MIT), SplitPro (https://github.com/oss-apps/split-pro, MIT), EvenSplit (https://github.com/Sreenivas-Sadhu-Prabhakara/evensplit), and fair rent research (https://doi.org/10.1145/2940716.2940724). Study behavior, allocation invariants and UX; implement original code. Verify licenses and retain notices if code is reused. Do not copy assets or claim exact optimization unless proved.
+
+## Phase 1 — reliable foundation
+Audit all routes, schema, tests and deployment. Use integer minor units and deterministic largest-remainder allocation; reject malformed/negative/non-finite values and duplicate names; preserve zero shares. Add weighted rent allocation, browser-session scoped history/export, safe error responses, XSS and spreadsheet injection protections, tests and CI. Preserve existing routes and avoid exposing legacy unowned data. Document any currency or migration decisions.
+
+## Phase 2 — household ledger
+Introduce authenticated households, membership and role checks, stable IDs, invitations with expiry, expenses with category/date/payer/participants, equal/percentage/weight/exact splits per expense, recurring bills, edit/delete audit trail, monthly snapshots and idempotency. Plan explicit Alembic migrations from existing schema; don't destroy data. Store currency and money as integer minor units. Separate calculation from persistence.
+
+## Phase 3 — settlement and rent intelligence
+Calculate net balances from contributions minus obligations; generate deterministic greedy creditor/debtor transfers, label as suggested rather than globally minimum. Record actual repayments separately. Add room-size and amenity weights, occupancy-day proration, electricity readings plus fixed charges; consider envy-free room assignment as an optional separately tested algorithm based on roommate valuations. Show inputs, formulas and reconciliation.
+
+## Phase 4 — dashboard and experience
+Responsive accessible interface; clear breakdowns and empty/loading/error states; monthly/category/roommate trends, filters, numeric exports, privacy-safe analytics; avoid publishing private records to Tableau Public. Add CSV import with preview/validation and optional receipt OCR only if justified. Use INR as default for this version, plan explicit per-household currency before multi-currency support. Build Tailwind locally or use maintainable local CSS.
+
+## Phase 5 — production readiness
+Add database migrations, CSRF protection for authenticated writes, authorization tests, request limits, pagination, secure cookies, rate limits, dependency auditing, structured logs and health endpoint. Verify PostgreSQL and Vercel preview configuration; never commit secrets. Run unit, integration and browser tests; check mobile accessibility and export files. Update README, architecture diagram, API contracts, limitations and demo data. Require all financial invariants, isolation tests and CI to pass before merge.
+
+Deliver small reviewable changes, test output and a feature checklist. Clearly distinguish implemented, tested, and proposed functionality.

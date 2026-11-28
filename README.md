@@ -14,8 +14,8 @@ A modern web application to split rent and shared expenses fairly among roommate
 
 1. **Clone the repository and cd into it**:
    ```bash
-   git clone <repo-url>
-   cd "Rent calculator"
+   git clone https://github.com/Aryan10Ben/rent-calculator.git
+   cd rent-calculator
    ```
 
 2. **Create a virtual environment and install dependencies**:
@@ -56,7 +56,7 @@ A modern web application to split rent and shared expenses fairly among roommate
 3. **Deploy on Vercel**:
    - Go to your Vercel Dashboard and click "Add New..." -> "Project".
    - Import your GitHub repository.
-   - In the "Environment Variables" section, add a `DATABASE_URL` variable, using the PostgreSQL URL provided by your Vercel Postgres database.
+   - In the "Environment Variables" section, add a stable random `SECRET_KEY` and a `DATABASE_URL` variable, using the PostgreSQL URL provided by your Vercel Postgres database.
    - Click "Deploy". Vercel will automatically detect the Python environment and configure it using `vercel.json` and `api/index.py`.
 
 ## Connecting to Tableau
@@ -68,3 +68,13 @@ A modern web application to split rent and shared expenses fairly among roommate
 5. Publish your workbook to Tableau Public.
 6. Copy the Embed Code provided by Tableau Public.
 7. (Optional) You can manually edit `templates/history.html` to paste the embed code if you want the dashboard visible inside the app.
+
+## RentCalc 2.0 foundation
+- Equal, percentage and weighted splits; enter relative weights such as 2:1:1 for different room sizes.
+- Exact minor-unit reconciliation with deterministic largest-remainder rounding; zero-percent shares are valid.
+- INR display and numeric spreadsheet amounts. Existing records are not converted or assigned a new currency.
+- Browser-session private history and exports. This is not account authentication: clearing cookies or rotating SECRET_KEY loses access. Old unowned rows are deliberately hidden; no data is deleted. Set SECRET_KEY locally for persistent access and on Vercel for deployment.
+- Built-in expense-label spending overview across saved calculations; do not upload private data to Tableau Public.
+- PDF uses Latin-1 fallback for unsupported names; full Unicode support and database minor-unit migration are future work. Current database columns remain floating point for compatibility.
+
+Run `python -m unittest discover -v` after installing dependencies. See [implementation roadmap](docs/IMPLEMENTATION_PROMPT.md) for household accounts, ledger, settlement and production hardening.

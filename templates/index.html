@@ -56,6 +56,7 @@
                         <div class="flex items-center space-x-2 bg-gray-100 p-1 rounded-lg">
                             <button id="mode-equal" class="px-3 py-1 text-sm rounded-md font-medium bg-white shadow-sm text-primary transition">Equal Split</button>
                             <button id="mode-custom" class="px-3 py-1 text-sm rounded-md font-medium text-gray-500 hover:text-gray-900 transition">Custom %</button>
+                            <button id="mode-weighted" class="px-3 py-1 text-sm rounded-md font-medium text-gray-500" aria-pressed="false">Weights</button>
                         </div>
                     </div>
                     
@@ -108,14 +109,14 @@
                 <div class="sticky top-24">
                     <div id="results-container" class="glass-card p-6 animate-fade-in hidden" style="animation-delay: 0.4s;">
                         <h2 class="text-xl font-bold mb-2">Total Split</h2>
-                        <div class="text-4xl font-extrabold text-primary mb-6" id="grand-total">$0.00</div>
+                        <div class="text-4xl font-extrabold text-primary mb-6" id="grand-total">₹0.00</div>
                         
                         <div id="roommate-results" class="space-y-4">
                             <!-- Rendered by JS -->
                         </div>
                         
                         <div id="discrepancy-note" class="hidden mt-4 text-xs text-gray-500 italic">
-                            Note: Due to rounding, the sum might differ slightly from the absolute total.
+                            All allocations reconcile to the exact total.
                         </div>
                         
                         <hr class="my-6 border-gray-200">

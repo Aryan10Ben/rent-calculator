@@ -68,3 +68,10 @@ class Expense(db.Model):
             'amount': self.amount,
             'split_equally': self.split_equally
         }
+
+
+class CalculationOwner(db.Model):
+    """New ownership table; existing unowned calculations remain inaccessible."""
+    __tablename__ = "calculation_owners"
+    calculation_id: Mapped[int] = mapped_column(ForeignKey("calculations.id"), primary_key=True)
+    owner_token: Mapped[str] = mapped_column(String(64), index=True, nullable=False)

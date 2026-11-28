@@ -6,6 +6,8 @@ document.addEventListener('DOMContentLoaded', () => {
     // UI Elements
     const btnModeEqual = document.getElementById('mode-equal');
     const btnModeCustom = document.getElementById('mode-custom');
+    const btnModeWeighted = document.getElementById('mode-weighted');
+    const escapeHTML = value => String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     const btnAddRoommate = document.getElementById('add-roommate-btn');
     const btnAddExpense = document.getElementById('add-expense-btn');
     const btnAddElectricity = document.getElementById('add-electricity-btn');
@@ -29,6 +31,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // Event Listeners
     btnModeEqual.addEventListener('click', () => setSplitMode('equal'));
     btnModeCustom.addEventListener('click', () => setSplitMode('custom'));
+    btnModeWeighted.addEventListener('click', () => setSplitMode('weighted'));
     btnAddRoommate.addEventListener('click', () => addRoommate());
     btnAddExpense.addEventListener('click', () => addExpense());
     btnAddElectricity.addEventListener('click', () => addElectricityExpense());
@@ -37,27 +40,17 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function setSplitMode(mode) {
         splitMode = mode;
-        if (mode === 'equal') {
-            btnModeEqual.classList.replace('text-gray-500', 'text-primary');
-            btnModeEqual.classList.replace('bg-transparent', 'bg-white');
-            btnModeEqual.classList.add('shadow-sm');
-            
-            btnModeCustom.classList.replace('text-primary', 'text-gray-500');
-            btnModeCustom.classList.replace('bg-white', 'bg-transparent');
-            btnModeCustom.classList.remove('shadow-sm');
-            
-            document.querySelectorAll('.custom-pct-input').forEach(el => el.classList.add('hidden'));
-        } else {
-            btnModeCustom.classList.replace('text-gray-500', 'text-primary');
-            btnModeCustom.classList.replace('bg-transparent', 'bg-white');
-            btnModeCustom.classList.add('shadow-sm');
-            
-            btnModeEqual.classList.replace('text-primary', 'text-gray-500');
-            btnModeEqual.classList.replace('bg-white', 'bg-transparent');
-            btnModeEqual.classList.remove('shadow-sm');
-            
-            document.querySelectorAll('.custom-pct-input').forEach(el => el.classList.remove('hidden'));
+        for (const [key, button] of [['equal',btnModeEqual],['custom',btnModeCustom],['weighted',btnModeWeighted]]) {
+            const active = key === mode;
+            button.classList.toggle('bg-white', active);
+            button.classList.toggle('shadow-sm', active);
+            button.classList.toggle('text-primary', active);
+            button.classList.toggle('text-gray-500', !active);
+            button.setAttribute('aria-pressed', String(active));
         }
+        document.querySelectorAll('.custom-pct-input').forEach(el => el.classList.toggle('hidden', mode === 'equal'));
+        document.querySelectorAll('.share-unit').forEach(el => el.textContent = mode === 'weighted' ? '×' : '%');
+        document.querySelectorAll('.roommate-pct').forEach(el => { el.max = mode === 'weighted' ? '1000000000' : '100'; });
     }
 
     function addRoommate(name = '') {
@@ -65,12 +58,12 @@ document.addEventListener('DOMContentLoaded', () => {
         div.className = 'flex items-center space-x-3 roommate-row animate-fade-in';
         div.innerHTML = `
             <div class="flex-grow">
-                <input type="text" placeholder="Roommate Name" value="${name}" class="input-field roommate-name" required>
+                <input type="text" placeholder="Roommate Name" value="${escapeHTML(name)}" class="input-field roommate-name" required>
             </div>
             <div class="w-24 custom-pct-input ${splitMode === 'equal' ? 'hidden' : ''}">
                 <div class="relative">
-                    <input type="number" placeholder="0" min="0" max="100" class="input-field pr-6 roommate-pct">
-                    <div class="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none text-gray-500">%</div>
+                    <input type="number" placeholder="0" min="0" max="${splitMode === 'weighted' ? 1000000000 : 100}" step="any" aria-label="Roommate share" class="input-field pr-6 roommate-pct">
+                    <div class="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none text-gray-500 share-unit">${splitMode === 'weighted' ? '×' : '%'}</div>
                 </div>
             </div>
             <button class="text-gray-400 hover:text-red-500 transition remove-btn" title="Remove Roommate">
@@ -101,12 +94,12 @@ document.addEventListener('DOMContentLoaded', () => {
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                     <label class="block text-xs font-medium text-gray-500 mb-1">Expense Label</label>
-                    <input type="text" placeholder="e.g. Rent, WiFi" value="${label}" class="input-field expense-label" required>
+                    <input type="text" placeholder="e.g. Rent, WiFi" value="${escapeHTML(label)}" class="input-field expense-label" required>
                 </div>
                 <div>
-                    <label class="block text-xs font-medium text-gray-500 mb-1">Amount ($)</label>
+                    <label class="block text-xs font-medium text-gray-500 mb-1">Amount (₹)</label>
                     <div class="relative">
-                        <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-gray-500">$</div>
+                        <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-gray-500">₹</div>
                         <input type="number" placeholder="0.00" step="0.01" min="0" class="input-field pl-8 expense-amount" required>
                     </div>
                 </div>
@@ -164,9 +157,9 @@ document.addEventListener('DOMContentLoaded', () => {
                     <input type="number" placeholder="e.g. 150" class="input-field elec-units" required>
                 </div>
                 <div class="col-span-2">
-                    <label class="block text-xs font-medium text-gray-500 mb-1">Rate per Unit ($)</label>
+                    <label class="block text-xs font-medium text-gray-500 mb-1">Rate per Unit (₹)</label>
                     <div class="relative">
-                        <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-gray-500">$</div>
+                        <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-gray-500">₹</div>
                         <input type="number" placeholder="0.00" step="0.01" class="input-field pl-8 elec-rate" required>
                     </div>
                 </div>
@@ -174,7 +167,7 @@ document.addEventListener('DOMContentLoaded', () => {
             
             <div class="mt-3 flex justify-between items-center bg-gray-50 p-2 rounded">
                 <span class="text-xs text-gray-500">Calculated Total:</span>
-                <span class="font-bold text-gray-800 elec-total-display">$0.00</span>
+                <span class="font-bold text-gray-800 elec-total-display">₹0.00</span>
                 <input type="hidden" class="expense-amount elec-total-val" value="0">
             </div>
             
@@ -192,7 +185,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const u = parseFloat(unitsInput.value) || 0;
             const r = parseFloat(rateInput.value) || 0;
             const t = u * r;
-            totalDisplay.textContent = '$' + t.toFixed(2);
+            totalDisplay.textContent = '₹' + t.toFixed(2);
             totalVal.value = t.toFixed(2);
         }
 
@@ -222,9 +215,10 @@ document.addEventListener('DOMContentLoaded', () => {
             if (!name) return showError("All roommates must have a name.");
             
             let pct = null;
-            if (splitMode === 'custom') {
-                pct = parseFloat(row.querySelector('.roommate-pct').value) || 0;
-                totalPct += pct;
+            if (splitMode !== 'equal') {
+                pct = row.querySelector('.roommate-pct').value;
+                if (pct === '' || !Number.isFinite(Number(pct)) || Number(pct) < 0) return showError('Enter valid nonnegative shares.');
+                totalPct += Number(pct);
             }
             
             roommates.push({ name, percentage: pct });
@@ -240,11 +234,12 @@ document.addEventListener('DOMContentLoaded', () => {
         
         for (let row of expRows) {
             const label = row.querySelector('.expense-label').value.trim() || 'Unnamed Expense';
-            const amount = parseFloat(row.querySelector('.expense-amount').value) || 0;
+            const amount = row.querySelector('.expense-amount').value;
+            if (amount !== '' && (!Number.isFinite(Number(amount)) || Number(amount) < 0)) return showError('Enter valid nonnegative expenses.');
             const equallyInput = row.querySelector('.expense-equally');
             const split_equally = equallyInput ? equallyInput.checked : false;
             
-            if (amount > 0) {
+            if (Number(amount) > 0) {
                 expenses.push({ label, amount, split_equally });
             }
         }
@@ -284,7 +279,7 @@ document.addEventListener('DOMContentLoaded', () => {
         emptyState.classList.add('hidden');
         resultsContainer.classList.remove('hidden');
         
-        grandTotal.textContent = '$' + data.total_actual.toFixed(2);
+        grandTotal.textContent = '₹' + data.total_actual.toFixed(2);
         
         if (Math.abs(data.discrepancy) > 0.01) {
             discrepancyNote.classList.remove('hidden');
@@ -305,20 +300,20 @@ document.addEventListener('DOMContentLoaded', () => {
             const div = document.createElement('div');
             div.className = 'flex items-center justify-between p-3 border border-gray-100 rounded-lg hover:border-gray-200 transition';
             
-            let breakdownHtml = rm.breakdown.map(b => `<div class="text-xs text-gray-500 flex justify-between"><span>${b.label}:</span> <span>$${b.amount.toFixed(2)}</span></div>`).join('');
+            let breakdownHtml = rm.breakdown.map(b => `<div class="text-xs text-gray-500 flex justify-between"><span>${escapeHTML(b.label)}:</span> <span>₹${b.amount.toFixed(2)}</span></div>`).join('');
             
             div.innerHTML = `
                 <div class="flex items-center">
                     <div class="w-10 h-10 rounded-full ${colorClass} text-white flex items-center justify-center font-bold mr-3 shadow-sm">
-                        ${initial}
+                        ${escapeHTML(initial)}
                     </div>
                     <div>
-                        <div class="font-bold text-gray-900">${name}</div>
-                        <div class="text-xs text-gray-400">${splitMode === 'custom' ? `${rm.percentage}% share` : 'Equal share'}</div>
+                        <div class="font-bold text-gray-900">${escapeHTML(name)}</div>
+                        <div class="text-xs text-gray-400">${splitMode !== 'equal' ? `${Number(rm.percentage).toFixed(2)}% share` : 'Equal share'}</div>
                     </div>
                 </div>
                 <div class="text-right group relative cursor-help">
-                    <div class="font-bold text-lg text-primary">$${rm.total.toFixed(2)}</div>
+                    <div class="font-bold text-lg text-primary">₹${rm.total.toFixed(2)}</div>
                     
                     <!-- Tooltip for breakdown -->
                     <div class="absolute right-0 bottom-full mb-2 w-48 bg-white border border-gray-200 p-2 rounded shadow-lg opacity-0 group-hover:opacity-100 transition pointer-events-none z-10">
