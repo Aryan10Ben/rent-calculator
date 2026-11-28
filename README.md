@@ -1,107 +1,107 @@
-# Rent Calculator
+# RentCalc 2.0
 
-A modern web application to split rent and shared expenses fairly among roommates. Built with Python, Flask, and Tailwind CSS. Deployable to Vercel Serverless with PostgreSQL.
+A household finance application for roommates to split rent and bills, manage shared expenses, track repayments and plan monthly spending.
 
-## Features
-- Dynamic roommate management.
-- Split expenses evenly or by custom percentages.
-- Automatic electricity bill calculation (units * rate).
-- Downloadable breakdowns in PDF and Excel formats.
-- Tableau-ready CSV export for analytics.
-- Modern, responsive UI inspired by Splitwise.
+**Stack:** Python · Flask · SQLAlchemy · PostgreSQL / SQLite · HTML / CSS / JavaScript · Alembic · GitHub Actions · Playwright
 
-## Local Setup
+> The v2 implementation is under review in pull request #1. No live production deployment is claimed.
 
-1. **Clone the repository and cd into it**:
-   ```bash
-   git clone https://github.com/Aryan10Ben/rent-calculator.git
-   cd rent-calculator
-   ```
+## What it does
 
-2. **Create a virtual environment and install dependencies**:
-   ```bash
-   python3 -m venv venv
-   source venv/bin/activate
-   pip install -r requirements.txt
-   ```
+| Module | Features |
+| --- | --- |
+| Dashboard | Household selection, personal balances, total expenses, outstanding payments, category and monthly spending |
+| Expense ledger | Dated and categorized expenses, payer and participant selection, search, filters, editing and deletion |
+| Splitting engine | Equal, percentage, weighted, exact-amount and occupancy × room-weight allocations |
+| Rent and utilities | Occupancy-aware rent, electricity meter readings, unit tariff and fixed charges |
+| Settlements | Exact net balances, greedy transfer suggestions, logged repayments |
+| Planning | Monthly budgets, recurring templates, manual duplicate-safe monthly bill generation |
+| Data tools | Validated CSV preview/import, summary export, one-off calculation PDF/Excel exports |
+| Collaboration | Account registration/login, one-time household invitations, owner/editor access and revocation |
+| Activity | Before/after expense snapshots |
 
-3. **Environment Setup**:
-   Copy `.env.example` to `.env`. For local development, the default SQLite database is sufficient.
-   ```bash
-   cp .env.example .env
-   ```
+The interface is responsive and uses local CSS and JavaScript rather than external styling CDNs. Reference-informed features were independently implemented after studying SplitPro and Spliit.
 
-4. **Run the application**:
-   ```bash
-   python api/index.py
-   ```
-   Open `http://localhost:5001` in your browser.
+## Run locally
 
-## Deployment to Vercel
+```bash
+git clone https://github.com/Aryan10Ben/rent-calculator.git
+cd rent-calculator
+git checkout feat/rentcalc-v2-foundation
+python -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env
+```
 
-1. **Push to GitHub**:
-   Initialize a git repository, commit your code, and push it to a new GitHub repository.
-   ```bash
-   git init
-   git add .
-   git commit -m "Initial commit"
-   git branch -M main
-   git remote add origin <your-repo-url>
-   git push -u origin main
-   ```
+Set a stable random `SECRET_KEY` in `.env` for persistent guest sessions. For a migration-backed local setup, set `DATABASE_URL` to an absolute SQLite path (e.g. `sqlite:////absolute/path/rentcalc.db`), so both Flask and Alembic use the same file.
 
-2. **Provision a Postgres Database**:
-   Log into your Vercel dashboard, go to the Storage tab, and create a new Postgres database.
+```bash
+python scripts/migrate.py
+python -m api.index
+```
 
-3. **Deploy on Vercel**:
-   - Go to your Vercel Dashboard and click "Add New..." -> "Project".
-   - Import your GitHub repository.
-   - In the "Environment Variables" section, add a stable random `SECRET_KEY` and a `DATABASE_URL` variable, using the PostgreSQL URL provided by your Vercel Postgres database.
-   - Click "Deploy". Vercel will automatically detect the Python environment and configure it using `vercel.json` and `api/index.py`.
+Open http://localhost:5001/dashboard. Other routes: `/` (quick calculator), `/history`, `/account`.
 
-## Connecting to Tableau
+## How it works
 
-1. Go to your deployed app's `/history` page.
-2. Click "Export Tableau CSV" to download the normalized expense data.
-3. Open Tableau Public (or Desktop) and connect to the downloaded CSV file.
-4. Build your charts (e.g., Spend by Category, Total Amount Owed per Roommate).
-5. Publish your workbook to Tableau Public.
-6. Copy the Embed Code provided by Tableau Public.
-7. (Optional) You can manually edit `templates/history.html` to paste the embed code if you want the dashboard visible inside the app.
+```mermaid
+flowchart LR
+    UI[Responsive browser UI] --> Flask
+    Flask --> Auth[Account and household access]
+    Flask --> Ledger[Expense and repayment ledger]
+    Flask --> Calc[Allocation engine]
+    Ledger --> Net[Net balances and settlement]
+    Ledger --> Finance[Budget and recurring tools]
+    Ledger --> DB[(PostgreSQL or SQLite)]
+    Auth --> DB
+    Finance --> DB
+```
 
-## RentCalc 2.0 foundation
-- Equal, percentage and weighted splits; enter relative weights such as 2:1:1 for different room sizes.
-- Exact minor-unit reconciliation with deterministic largest-remainder rounding; zero-percent shares are valid.
-- INR display and numeric spreadsheet amounts. Existing records are not converted or assigned a new currency.
-- Browser-session private history and exports. This is not account authentication: clearing cookies or rotating SECRET_KEY loses access. Old unowned rows are deliberately hidden; no data is deleted. Set SECRET_KEY locally for persistent access and on Vercel for deployment.
-- Built-in expense-label spending overview across saved calculations; do not upload private data to Tableau Public.
-- PDF uses Latin-1 fallback for unsupported names; full Unicode support and database minor-unit migration are future work. Current database columns remain floating point for compatibility.
+New household financial records use integer paise. Largest-remainder allocation ensures shares sum to the exact expense total. Settlement computes paid minus allocated share plus repayments sent minus repayments received. Greedy creditor/debtor matching proposes transfers without moving real money or claiming globally minimum transfer count.
 
-Run `python -m unittest discover -v` after installing dependencies. See [implementation roadmap](docs/IMPLEMENTATION_PROMPT.md) for household accounts, ledger, settlement and production hardening.
+Guest registration transfers the current browser's owned records to a new account. A household owner may invite editors using single-use codes expiring after 24 hours. Editors can modify shared expenses; selecting a roommate in the UI changes the balance perspective, not authorization identity.
 
-## Household ledger (phase 2 increment)
-Visit /households to create private browser-session households and record dated, categorized expenses with a payer and selected participants. Each expense supports equal, weighted, percentage or exact allocations, persisted in integer paise with stable member IDs. Existing calculation tables are unchanged. This is a single-browser ledger, not a collaborative account system. Invitations, account recovery, edit/delete audit, recurring bills, explicit migrations and settlements remain pending. New tables are created by existing db.create_all initialization; do not treat this as a production migration strategy.
+## CSV format
 
-## Settlement engine (phase 3 increment)
-Household balances are paid expenses minus allocated shares plus sent repayments minus received repayments. Greedy largest-creditor/debtor matching creates deterministic suggested transfers (not a proof of minimum transfer count). Record actual repayments separately; no money is moved by the app. Copy suggested transfers into a chat. New ledger and repayment amounts are stored as integer paise. Room preference optimization, meter readings, monthly filtering, multi-user accounts and production migrations remain pending.
+```csv
+date,label,category,payer,amount
+2026-11-01,November rent,Rent,Alice,15000.00
+2026-11-10,Electricity,Electricity,Bob,1000.00
+```
 
-## Occupancy and meter billing
-The household expense form now supports occupancy × room weight: the full bill is allocated proportionally to days occupied times relative room weight (zero days gives zero share). Billing periods are 1–31 days. Meter billing computes consumption from two readings, uses a single INR/kWh tariff and adds fixed charges; the server rounds energy charges half-up to paise and ignores any client-entered total. Both may be combined and original inputs are persisted in a separate ledger_details table. This is a flat-tariff calculator, not an official utility tariff or vacancy discount. No slab billing, meter rollover, or room preference optimization yet.
+Payer names must match household members. Import is equal-split, previewed and confirmed before saving. Repeated normalized batches are rejected. CSV export is a summary, not a full-fidelity backup.
 
-## Dashboard (phase 4)
-Open /dashboard (also /households). The dashboard uses a local responsive CSS system, household selection, all-time totals, personal net balances, category breakdowns, searchable transactions and month/category filters. Filters affect expenses and category charts only; settlement and personal balances are all-time. Viewing a member does not authenticate as that member. Based on workflow patterns in SplitPro and Spliit, with original code. Quick calculator and history remain separate legacy views. Browser smoke test: install playwright, run playwright install chromium, then python scripts/browser_smoke.py.
+## Tests
 
-## Expense management and activity (phase 5 increment)
-Edit or delete expenses from the ledger, with balances recalculated from source transactions. Activity stores before/after snapshots (latest 100 displayed); this is session-scoped history, not a tamper-proof audit log. Edit form preserves occupancy/meter inputs, and other split modes load as exact allocations; change them explicitly if desired. Monthly spending shows up to 12 most recent recorded months, excluding months with no transactions. Recurring expenses, budgets, CSV imports and account authentication remain outstanding.
+```bash
+python -m unittest discover -v
+pip install playwright
+playwright install chromium
+python scripts/browser_smoke.py
+```
 
-## Budget and bill planning
-Dashboard supports monthly budget vs actual, equal-split recurring templates (manual generation for selected month, clamped to month end, duplicate occurrences prevented), pause/resume, CSV preview/confirm and summary export. Import format: date,label,category,payer,amount; payer must match a household member; imports split equally. CSV export is not a full-fidelity backup. Same normalized batch cannot be imported twice. No automatic scheduler or bank connection.
+GitHub Actions includes SQLite unit/integration tests, JavaScript syntax checks, Chromium workflows and a disposable PostgreSQL service smoke test. The CI runs and commits are linked from [PR #1](https://github.com/Aryan10Ben/rent-calculator/pull/1).
 
-## Accounts and release preparation
-Visit /account to register, log in or join a household with a single-use 24-hour invite. Guest registration claims that browser's owned records; existing-account login does not merge guest data. Owners can revoke editor access. Editors can change all household records; accounts are not mapped to individual roommate identities. Logout revokes all account sessions. Password hashes, basic per-key login throttling, CSRF token checks for authenticated writes, origin checks, security headers and health endpoint added. Email verification, password recovery, hardened distributed rate limiting and role-specific transaction permissions remain open. Before production, back up PostgreSQL, run DATABASE_URL=... python scripts/migrate.py, configure SECRET_KEY and disable automatic schema creation. The additive bootstrap checks existing columns and creates missing tables; it is not a general-purpose Alembic migration history. Test on staging before deployment.
+## Deployment
 
-## Interface and validation
-Dashboard, account, calculator and history share the green/neutral local CSS design. Calculator/history no longer require Tailwind CDN, external fonts or icon libraries. CI includes SQLite unit/integration tests, Chromium dashboard/account/finance/calculator workflows, and a disposable PostgreSQL integration job. See [architecture, API and release checklist](docs/ARCHITECTURE.md). A production deployment must use a reviewed schema and separate staging database.
+Use a separate staging PostgreSQL database, a stable strong `SECRET_KEY`, `DATABASE_URL` and optional exact HTTPS `PUBLIC_ORIGIN`. Apply the frozen Alembic baseline with `python scripts/migrate.py` before deploying. Vercel does not auto-create the production schema. Back up and review existing database types/constraints before migrating; the baseline preserves existing tables and rejects missing expected columns.
 
-## Versioned schema migration
-The bootstrap command now runs Alembic against a frozen baseline revision, 20261129_0001. Existing tables are preserved and checked for missing expected columns; backup and review constraints/types before adopting a legacy database. New changes should use additional revision files, not edit this baseline. Vercel requires DATABASE_URL and SECRET_KEY; configure a separate preview database and optional PUBLIC_ORIGIN. No live deployment is claimed.
+See [architecture, API and release checklist](docs/ARCHITECTURE.md) for details.
+
+## Known limitations
+
+- INR only; flat electricity tariff; occupancy weights redistribute the full bill rather than applying vacancy discounts.
+- Recurring bills are generated manually for a selected month; no background scheduler.
+- No email verification, account recovery, granular transaction roles or production-grade distributed rate limiting.
+- Legacy one-off calculation storage still uses floats; new household ledger uses integer paise. PDF built-in fonts have limited Unicode coverage.
+- Household payloads are bounded but not server-paginated; activity snapshots are not a tamper-proof audit trail.
+- Receipt OCR, bank integration, preference-based room assignment and full-fidelity backup are not implemented.
+- No live deployment or migration of an existing production database has been verified.
+
+## Engineering references
+
+- [Architecture and API](docs/ARCHITECTURE.md)
+- [Source-level UI review](docs/UI_REFERENCE_REVIEW.md)
+- [Implementation prompt and checkpoints](docs/IMPLEMENTATION_PROMPT.md)
+- [Spliit](https://github.com/spliit-app/spliit) and [SplitPro](https://github.com/oss-apps/split-pro)
