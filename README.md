@@ -4,9 +4,9 @@ A household finance application for roommates to split rent and bills, manage sh
 
 **Stack:** Python · Flask · SQLAlchemy · PostgreSQL / SQLite · HTML / CSS / JavaScript · Alembic · GitHub Actions · Playwright
 
-[**Live interactive demo →**](https://rentcalc-demo.vercel.app) · [**RentCalc 2.0 source and PR**](https://github.com/Aryan10Ben/rent-calculator/pull/1) · [**Passing CI**](https://github.com/Aryan10Ben/rent-calculator/actions/runs/46183693534)
+[**Live RentCalc application →**](https://rent-calculator-nine.vercel.app/dashboard) · [**Sample-data demo**](https://rentcalc-demo.vercel.app) · [**Source and PR**](https://github.com/Aryan10Ben/rent-calculator/pull/1) · [**Passing CI**](https://github.com/Aryan10Ben/rent-calculator/actions/runs/46185112953)
 
-The Vercel demo is a standalone browser-local sample workspace with interactive financial controls. It does not connect to the Flask API, real accounts or a hosted database. The full v2 code is on the `feat/rentcalc-v2-foundation` branch under review in PR #1; the default `main` branch retains the original application until release. The full Flask Vercel project has been created, but PostgreSQL provisioning, migration and live verification are still required.
+RentCalc 2.0 runs on Vercel with a dedicated Neon PostgreSQL database (Alembic revision `20261129_0001`). The live health endpoint, page routes, JavaScript and CSS assets returned HTTP 200. The separate sample-data demo is browser-local and does not connect to the backend. The full v2 source is on `feat/rentcalc-v2-foundation` under review in PR #1; the default `main` branch retains the original application until release.
 
 ## What it does
 
@@ -87,6 +87,11 @@ GitHub Actions includes SQLite unit/integration tests, JavaScript syntax checks,
 
 ## Deployment
 
+**Production:** https://rent-calculator-nine.vercel.app/dashboard  
+**Health check:** https://rent-calculator-nine.vercel.app/api/health  
+**Hosting:** Vercel (Flask) + Neon PostgreSQL 16. Credentials are stored in Vercel environment variables, not the repository.
+
+
 Use a separate staging PostgreSQL database, a stable strong `SECRET_KEY`, `DATABASE_URL` and optional exact HTTPS `PUBLIC_ORIGIN`. Apply the frozen Alembic baseline with `python scripts/migrate.py` before deploying. Vercel does not auto-create the production schema. Back up and review existing database types/constraints before migrating; the baseline preserves existing tables and rejects missing expected columns.
 
 See [architecture, API and release checklist](https://github.com/Aryan10Ben/rent-calculator/blob/feat/rentcalc-v2-foundation/docs/ARCHITECTURE.md) for details.
@@ -99,7 +104,7 @@ See [architecture, API and release checklist](https://github.com/Aryan10Ben/rent
 - Legacy one-off calculation storage still uses floats; new household ledger uses integer paise. PDF built-in fonts have limited Unicode coverage.
 - Household payloads are bounded but not server-paginated; activity snapshots are not a tamper-proof audit trail.
 - Receipt OCR, bank integration, preference-based room assignment and full-fidelity backup are not implemented.
-- The standalone demo is deployed; no full backend deployment or migration of an existing production database has been verified.
+- The full backend and standalone demo are deployed. The dedicated new database was initialized from the reviewed baseline; an existing production database has not been migrated. Live write workflows have not yet been independently verified.
 
 ## Engineering references
 
