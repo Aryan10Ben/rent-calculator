@@ -4,9 +4,9 @@ A household finance application for roommates to split rent and bills, manage sh
 
 **Stack:** Python · Flask · SQLAlchemy · PostgreSQL / SQLite · HTML / CSS / JavaScript · Alembic · GitHub Actions · Playwright
 
-[**Live RentCalc application →**](https://rent-calculator-nine.vercel.app/dashboard) · [**Sample-data demo**](https://rentcalc-demo.vercel.app) · [**Source and PR**](https://github.com/Aryan10Ben/rent-calculator/pull/1) · [**Passing CI**](https://github.com/Aryan10Ben/rent-calculator/actions/runs/46185112953)
+[**Live RentCalc application →**](https://rent-calculator-nine.vercel.app/dashboard) · [**Sample-data demo**](https://rentcalc-demo.vercel.app) · [**Source and PR**](https://github.com/Aryan10Ben/rent-calculator/pull/1) · [**Passing CI**](https://github.com/Aryan10Ben/rent-calculator/actions/runs/46185112953) · [**Live API smoke test**](https://github.com/Aryan10Ben/rent-calculator/actions/runs/46185327212)
 
-RentCalc 2.0 runs on Vercel with a dedicated Neon PostgreSQL database (Alembic revision `20261129_0001`). The live health endpoint, page routes, JavaScript and CSS assets returned HTTP 200. The separate sample-data demo is browser-local and does not connect to the backend. The full v2 source is on `feat/rentcalc-v2-foundation` under review in PR #1; the default `main` branch retains the original application until release.
+RentCalc 2.0 runs on Vercel with a dedicated Neon PostgreSQL database (Alembic revision `20261129_0001`). The live health endpoint, page routes, JavaScript and CSS assets returned HTTP 200; a public HTTPS smoke test independently verified guest ledger writes and session isolation. The separate sample-data demo is browser-local and does not connect to the backend. The full v2 source is on `feat/rentcalc-v2-foundation` under review in PR #1; the default `main` branch retains the original application until release.
 
 ## What it does
 
@@ -104,7 +104,7 @@ See [architecture, API and release checklist](https://github.com/Aryan10Ben/rent
 - Legacy one-off calculation storage still uses floats; new household ledger uses integer paise. PDF built-in fonts have limited Unicode coverage.
 - Household payloads are bounded but not server-paginated; activity snapshots are not a tamper-proof audit trail.
 - Receipt OCR, bank integration, preference-based room assignment and full-fidelity backup are not implemented.
-- The full backend and standalone demo are deployed. The dedicated new database was initialized from the reviewed baseline; an existing production database has not been migrated. Live write workflows have not yet been independently verified.
+- The full backend and standalone demo are deployed. The dedicated new database was initialized from the reviewed baseline; an existing production database has not been migrated. The public live smoke test passed guest household creation, exact allocation, expense deletion and cross-session isolation. Live account registration and the remaining financial workflows were tested in CI against disposable local services, not exhaustively on production.
 
 ## Engineering references
 
