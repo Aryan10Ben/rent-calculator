@@ -21,3 +21,6 @@ Responsive accessible interface; clear breakdowns and empty/loading/error states
 Add database migrations, CSRF protection for authenticated writes, authorization tests, request limits, pagination, secure cookies, rate limits, dependency auditing, structured logs and health endpoint. Verify PostgreSQL and Vercel preview configuration; never commit secrets. Run unit, integration and browser tests; check mobile accessibility and export files. Update README, architecture diagram, API contracts, limitations and demo data. Require all financial invariants, isolation tests and CI to pass before merge.
 
 Deliver small reviewable changes, test output and a feature checklist. Clearly distinguish implemented, tested, and proposed functionality.
+
+## Execution checkpoints
+Phase 1: GitHub Actions run 46180704626 passed. Phase 2 increment: implement session-scoped household ledger with per-expense splits and integer paise; validate CI before phase 3. Account authentication, invitations, migrations, editing and recurring bills remain open. Phase 3: add settlement proposals and repayment records; Phase 4: accessible responsive dashboard; Phase 5: analytics and justified integrations; Phase 6: production hardening/deployment; Phase 7: architecture and portfolio documentation. Never mark a phase complete when acceptance criteria are unmet.

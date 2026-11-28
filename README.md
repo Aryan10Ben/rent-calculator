@@ -78,3 +78,6 @@ A modern web application to split rent and shared expenses fairly among roommate
 - PDF uses Latin-1 fallback for unsupported names; full Unicode support and database minor-unit migration are future work. Current database columns remain floating point for compatibility.
 
 Run `python -m unittest discover -v` after installing dependencies. See [implementation roadmap](docs/IMPLEMENTATION_PROMPT.md) for household accounts, ledger, settlement and production hardening.
+
+## Household ledger (phase 2 increment)
+Visit /households to create private browser-session households and record dated, categorized expenses with a payer and selected participants. Each expense supports equal, weighted, percentage or exact allocations, persisted in integer paise with stable member IDs. Existing calculation tables are unchanged. This is a single-browser ledger, not a collaborative account system. Invitations, account recovery, edit/delete audit, recurring bills, explicit migrations and settlements remain pending. New tables are created by existing db.create_all initialization; do not treat this as a production migration strategy.

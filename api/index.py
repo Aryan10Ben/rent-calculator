@@ -42,6 +42,18 @@ def owner_token():
         session["owner_token"] = secrets.token_hex(32)
     return session["owner_token"]
 
+try:
+    from api.ledger import create_ledger
+except ImportError:
+    from ledger import create_ledger
+app.register_blueprint(create_ledger(owner_token))
+
+@app.after_request
+def private_cache(response):
+    if request.path.startswith(("/api/", "/export/", "/households")):
+        response.headers["Cache-Control"] = "no-store"
+    return response
+
 def owned_calculations():
     return Calculation.query.join(CalculationOwner, CalculationOwner.calculation_id == Calculation.id).filter(CalculationOwner.owner_token == owner_token())
 

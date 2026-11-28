@@ -1,0 +1,110 @@
+"""Household expense allocation and session-scoped routes."""
+from datetime import date
+from flask import Blueprint, jsonify, request, render_template
+try:
+    from api.calc import allocate, clean_name, money, number
+    from api.models import db, Household, HouseholdMember, LedgerEntry
+except ImportError:
+    from calc import allocate, clean_name, money, number
+    from models import db, Household, HouseholdMember, LedgerEntry
+
+def split_entry(data, member_ids):
+    if not isinstance(data, dict):
+        raise ValueError("Expected an expense object")
+    total = money(data.get("amount"))
+    if total <= 0:
+        raise ValueError("Expense amount must be positive")
+    payer = data.get("payer_id")
+    if type(payer) is not int or payer not in member_ids:
+        raise ValueError("Choose a household payer")
+    participants = data.get("participants")
+    if not isinstance(participants, list) or not participants:
+        raise ValueError("Select at least one participant")
+    if any(type(p) is not int or p not in member_ids for p in participants):
+        raise ValueError("Invalid participant")
+    if len(set(participants)) != len(participants):
+        raise ValueError("Duplicate participant")
+    mode = data.get("split_mode", "equal")
+    values = data.get("values", {})
+    if mode == "equal":
+        shares = allocate(total, [1] * len(participants))
+    else:
+        if not isinstance(values, dict) or set(values) != {str(p) for p in participants}:
+            raise ValueError("Provide one share for every selected participant")
+        if mode == "exact":
+            shares = [money(values[str(p)]) for p in participants]
+            if sum(shares) != total:
+                raise ValueError("Exact shares must sum to the expense amount")
+        elif mode in ("percentage", "weighted"):
+            weights = [number(values[str(p)], "Share") for p in participants]
+            if mode == "percentage" and sum(weights) != 100:
+                raise ValueError("Percentages must sum to 100")
+            shares = allocate(total, weights)
+        else:
+            raise ValueError("Unknown split mode")
+    return total, payer, mode, {str(p): s for p, s in zip(participants, shares)}
+
+def serialize(group):
+    return {"id":group.id, "name":group.name,
+            "members":[{"id":m.id,"name":m.name} for m in group.members],
+            "expenses":[{"id":e.id,"label":e.label,"category":e.category,"date":e.expense_date.isoformat(),
+                         "payer_id":e.payer_id,"amount_minor":e.amount_minor,"split_mode":e.split_mode,"shares":e.shares}
+                        for e in group.entries]}
+
+def create_ledger(owner_token):
+    bp = Blueprint("ledger", __name__)
+    def owned(group_id):
+        return Household.query.filter_by(id=group_id, owner_token=owner_token()).first_or_404()
+
+    @bp.errorhandler(ValueError)
+    def invalid(error):
+        db.session.rollback()
+        return jsonify(error=str(error)), 400
+
+    @bp.get("/households")
+    def page():
+        owner_token()
+        return render_template("households.html")
+
+    @bp.route("/api/households", methods=["GET","POST"])
+    def groups():
+        token = owner_token()
+        if request.method == "GET":
+            return jsonify([{"id":g.id,"name":g.name} for g in Household.query.filter_by(owner_token=token).order_by(Household.id).limit(100)])
+        data = request.get_json(silent=True)
+        if not isinstance(data, dict):
+            raise ValueError("Expected household data")
+        names = data.get("members")
+        if not isinstance(names,list) or not 2 <= len(names) <= 30:
+            raise ValueError("Provide 2–30 members")
+        names = [clean_name(n,"Member name") for n in names]
+        if len({n.casefold() for n in names}) != len(names):
+            raise ValueError("Member names must be unique")
+        if Household.query.filter_by(owner_token=token).count() >= 100:
+            raise ValueError("Household limit reached")
+        group = Household(name=clean_name(data.get("name"),"Household name"), owner_token=token)
+        group.members = [HouseholdMember(name=n,name_key=n.casefold()) for n in names]
+        db.session.add(group)
+        db.session.commit()
+        return jsonify(serialize(group)), 201
+
+    @bp.get("/api/households/<int:group_id>")
+    def detail(group_id):
+        return jsonify(serialize(owned(group_id)))
+
+    @bp.post("/api/households/<int:group_id>/expenses")
+    def add_expense(group_id):
+        group = owned(group_id)
+        if len(group.entries) >= 2000:
+            raise ValueError("Expense limit reached")
+        data = request.get_json(silent=True)
+        total,payer,mode,shares = split_entry(data,{m.id for m in group.members})
+        raw_date = data.get("date")
+        if not isinstance(raw_date,str):
+            raise ValueError("Provide a valid expense date")
+        when = date.fromisoformat(raw_date)
+        group.entries.append(LedgerEntry(payer_id=payer,label=clean_name(data.get("label"),"Expense label"),
+            category=clean_name(data.get("category"),"Category"),expense_date=when,amount_minor=total,split_mode=mode,shares=shares))
+        db.session.commit()
+        return jsonify(serialize(group)), 201
+    return bp

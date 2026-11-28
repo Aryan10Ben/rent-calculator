@@ -75,3 +75,37 @@ class CalculationOwner(db.Model):
     __tablename__ = "calculation_owners"
     calculation_id: Mapped[int] = mapped_column(ForeignKey("calculations.id"), primary_key=True)
     owner_token: Mapped[str] = mapped_column(String(64), index=True, nullable=False)
+
+
+# Household ledger is separate from legacy calculation snapshots.
+from sqlalchemy import BigInteger, Date, UniqueConstraint, CheckConstraint, JSON
+
+class Household(db.Model):
+    __tablename__ = "households"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    owner_token: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    name: Mapped[str] = mapped_column(String(100))
+    members: Mapped[List["HouseholdMember"]] = relationship(cascade="all, delete-orphan", order_by="HouseholdMember.id")
+    entries: Mapped[List["LedgerEntry"]] = relationship(cascade="all, delete-orphan", order_by="LedgerEntry.id")
+
+class HouseholdMember(db.Model):
+    __tablename__ = "household_members"
+    __table_args__ = (UniqueConstraint("household_id", "name_key"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    household_id: Mapped[int] = mapped_column(ForeignKey("households.id"), index=True)
+    name: Mapped[str] = mapped_column(String(100))
+    name_key: Mapped[str] = mapped_column(String(300))
+
+class LedgerEntry(db.Model):
+    __tablename__ = "ledger_entries"
+    __table_args__ = (CheckConstraint("amount_minor > 0"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    household_id: Mapped[int] = mapped_column(ForeignKey("households.id"), index=True)
+    payer_id: Mapped[int] = mapped_column(ForeignKey("household_members.id"))
+    label: Mapped[str] = mapped_column(String(100))
+    category: Mapped[str] = mapped_column(String(100))
+    expense_date: Mapped[datetime] = mapped_column(Date)
+    amount_minor: Mapped[int] = mapped_column(BigInteger)
+    split_mode: Mapped[str] = mapped_column(String(20))
+    # Immutable allocation snapshot keyed by stable member IDs.
+    shares: Mapped[dict] = mapped_column(JSON)
