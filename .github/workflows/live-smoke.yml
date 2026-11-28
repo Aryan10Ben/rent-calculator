@@ -1,0 +1,62 @@
+name: Live Vercel smoke
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/live-smoke.yml'
+permissions:
+  contents: read
+jobs:
+  public-smoke:
+    if: github.event_name == 'workflow_dispatch' || (github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feat/rentcalc-v2-foundation')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify public production routes and isolated guest ledger
+        env:
+          RENTCALC_URL: https://rent-calculator-nine.vercel.app
+        run: |
+          python - <<'PY'
+          import datetime, http.cookiejar, json, os, urllib.request, urllib.error, uuid
+          base=os.environ['RENTCALC_URL']
+          def client():
+              return urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+          a=client()
+          b=client()
+          def call(c, path, method='GET', payload=None, expected=200):
+              headers={'Accept':'application/json', 'User-Agent':'RentCalc live smoke'}
+              if method!='GET':
+                  headers.update({'Origin':base, 'Sec-Fetch-Site':'same-origin','Content-Type':'application/json'})
+              request=urllib.request.Request(base+path, data=None if payload is None else json.dumps(payload).encode(), headers=headers,method=method)
+              try:
+                  with c.open(request, timeout=30) as response:
+                      status=response.status
+                      body=response.read()
+              except urllib.error.HTTPError as exc:
+                  status=exc.code
+                  body=exc.read()
+              assert status==expected,(method,path,status,expected)
+              print(method,path,status)
+              return body
+          assert json.loads(call(a,'/api/health'))['status']=='ok'
+          assert b'group-title' in call(a,'/dashboard')
+          assert b'const ' in call(a,'/static/js/households.js')
+          assert json.loads(call(a,'/api/households'))==[]
+          label='Automated release smoke '+uuid.uuid4().hex[:10]
+          group=json.loads(call(a,'/api/households','POST',{'name':label,'members':['Smoke A','Smoke B']},201))
+          path='/api/households/'+str(group['id'])
+          members=[m['id'] for m in group['members']]
+          assert json.loads(call(a,path))['name']==label
+          call(b,path,expected=404)
+          entry={'label':'Synthetic release check','category':'Rent','date':datetime.date.today().isoformat(),'amount':'100.01','payer_id':members[0],'participants':members,'split_mode':'equal'}
+          result=json.loads(call(a,path+'/expenses','POST',entry,201))
+          expense=result['expenses'][0]
+          assert expense['amount_minor']==10001
+          assert sum(expense['shares'].values())==10001
+          call(b,path+'/expenses/'+str(expense['id']), 'DELETE',expected=404)
+          deleted=json.loads(call(a,path+'/expenses/'+str(expense['id']),'DELETE'))
+          assert deleted['expenses']==[]
+          assert json.loads(call(a,path))['expenses']==[]
+          print('Public HTTPS, database writes, exact paise split, deletion and cross-session isolation passed. Only a labeled empty guest workspace and its synthetic activity remain.')
+          PY
