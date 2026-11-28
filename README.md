@@ -81,3 +81,6 @@ Run `python -m unittest discover -v` after installing dependencies. See [impleme
 
 ## Household ledger (phase 2 increment)
 Visit /households to create private browser-session households and record dated, categorized expenses with a payer and selected participants. Each expense supports equal, weighted, percentage or exact allocations, persisted in integer paise with stable member IDs. Existing calculation tables are unchanged. This is a single-browser ledger, not a collaborative account system. Invitations, account recovery, edit/delete audit, recurring bills, explicit migrations and settlements remain pending. New tables are created by existing db.create_all initialization; do not treat this as a production migration strategy.
+
+## Settlement engine (phase 3 increment)
+Household balances are paid expenses minus allocated shares plus sent repayments minus received repayments. Greedy largest-creditor/debtor matching creates deterministic suggested transfers (not a proof of minimum transfer count). Record actual repayments separately; no money is moved by the app. Copy suggested transfers into a chat. New ledger and repayment amounts are stored as integer paise. Room preference optimization, meter readings, monthly filtering, multi-user accounts and production migrations remain pending.

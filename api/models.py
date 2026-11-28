@@ -86,6 +86,7 @@ class Household(db.Model):
     owner_token: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
     name: Mapped[str] = mapped_column(String(100))
     members: Mapped[List["HouseholdMember"]] = relationship(cascade="all, delete-orphan", order_by="HouseholdMember.id")
+    repayments: Mapped[List["Repayment"]] = relationship(cascade="all, delete-orphan", order_by="Repayment.id")
     entries: Mapped[List["LedgerEntry"]] = relationship(cascade="all, delete-orphan", order_by="LedgerEntry.id")
 
 class HouseholdMember(db.Model):
@@ -109,3 +110,14 @@ class LedgerEntry(db.Model):
     split_mode: Mapped[str] = mapped_column(String(20))
     # Immutable allocation snapshot keyed by stable member IDs.
     shares: Mapped[dict] = mapped_column(JSON)
+
+
+class Repayment(db.Model):
+    __tablename__ = "repayments"
+    __table_args__ = (CheckConstraint("amount_minor > 0"), CheckConstraint("sender_id <> receiver_id"))
+    id: Mapped[int] = mapped_column(primary_key=True)
+    household_id: Mapped[int] = mapped_column(ForeignKey("households.id"), index=True)
+    sender_id: Mapped[int] = mapped_column(ForeignKey("household_members.id"))
+    receiver_id: Mapped[int] = mapped_column(ForeignKey("household_members.id"))
+    payment_date: Mapped[datetime] = mapped_column(Date)
+    amount_minor: Mapped[int] = mapped_column(BigInteger)

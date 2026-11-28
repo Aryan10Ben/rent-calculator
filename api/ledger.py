@@ -3,10 +3,15 @@ from datetime import date
 from flask import Blueprint, jsonify, request, render_template
 try:
     from api.calc import allocate, clean_name, money, number
-    from api.models import db, Household, HouseholdMember, LedgerEntry
+    from api.models import db, Household, HouseholdMember, LedgerEntry, Repayment
 except ImportError:
     from calc import allocate, clean_name, money, number
-    from models import db, Household, HouseholdMember, LedgerEntry
+    from models import db, Household, HouseholdMember, LedgerEntry, Repayment
+
+try:
+    from api.settlement import net_balances, suggest_transfers
+except ImportError:
+    from settlement import net_balances, suggest_transfers
 
 def split_entry(data, member_ids):
     if not isinstance(data, dict):
@@ -45,11 +50,16 @@ def split_entry(data, member_ids):
     return total, payer, mode, {str(p): s for p, s in zip(participants, shares)}
 
 def serialize(group):
-    return {"id":group.id, "name":group.name,
+    expenses=[{"id":e.id,"label":e.label,"category":e.category,"date":e.expense_date.isoformat(),
+               "payer_id":e.payer_id,"amount_minor":e.amount_minor,"split_mode":e.split_mode,"shares":e.shares}
+              for e in group.entries]
+    repayments=[{"id":p.id,"sender_id":p.sender_id,"receiver_id":p.receiver_id,
+                 "amount_minor":p.amount_minor,"date":p.payment_date.isoformat()} for p in group.repayments]
+    balances=net_balances([m.id for m in group.members],expenses,repayments)
+    return {"id":group.id,"name":group.name,
             "members":[{"id":m.id,"name":m.name} for m in group.members],
-            "expenses":[{"id":e.id,"label":e.label,"category":e.category,"date":e.expense_date.isoformat(),
-                         "payer_id":e.payer_id,"amount_minor":e.amount_minor,"split_mode":e.split_mode,"shares":e.shares}
-                        for e in group.entries]}
+            "expenses":expenses,"repayments":repayments,"balances":balances,
+            "suggested_transfers":suggest_transfers(balances)}
 
 def create_ledger(owner_token):
     bp = Blueprint("ledger", __name__)
@@ -107,4 +117,26 @@ def create_ledger(owner_token):
             category=clean_name(data.get("category"),"Category"),expense_date=when,amount_minor=total,split_mode=mode,shares=shares))
         db.session.commit()
         return jsonify(serialize(group)), 201
+    @bp.post("/api/households/<int:group_id>/repayments")
+    def record_repayment(group_id):
+        group=owned(group_id)
+        if len(group.repayments)>=2000:
+            raise ValueError("Repayment limit reached")
+        data=request.get_json(silent=True)
+        if not isinstance(data,dict):
+            raise ValueError("Expected repayment data")
+        members={m.id for m in group.members}
+        sender,receiver=data.get("sender_id"),data.get("receiver_id")
+        if type(sender) is not int or type(receiver) is not int or sender not in members or receiver not in members or sender==receiver:
+            raise ValueError("Choose two different household members")
+        amount=money(data.get("amount"))
+        if amount<=0:
+            raise ValueError("Payment must be positive")
+        raw_date=data.get("date")
+        if not isinstance(raw_date,str):
+            raise ValueError("Provide a valid payment date")
+        when=date.fromisoformat(raw_date)
+        group.repayments.append(Repayment(sender_id=sender,receiver_id=receiver,amount_minor=amount,payment_date=when))
+        db.session.commit()
+        return jsonify(serialize(group)),201
     return bp
